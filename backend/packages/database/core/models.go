@@ -95,6 +95,12 @@ type Outbox struct {
 	CreatedAt   pgtype.Timestamptz
 }
 
+type ProcessedMessage struct {
+	MessageID    pgtype.UUID
+	ConsumerName string
+	ProcessedAt  pgtype.Timestamptz
+}
+
 type ProcessedWebhook struct {
 	EventID     string
 	ProcessedAt pgtype.Timestamptz

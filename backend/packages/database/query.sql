@@ -280,6 +280,10 @@ INSERT INTO deliveries (
 )
 RETURNING *;
 
+-- name: GetDelivery :one
+SELECT * FROM deliveries
+WHERE id = $1 LIMIT 1;
+
 -- name: GetDeliveryById :one
 SELECT d.*, ep.url AS endpoint_url, et.name AS event_type_name, e.payload AS event_payload
 FROM deliveries d
@@ -327,6 +331,26 @@ UPDATE deliveries
 SET status = $2, attempts = $3, next_attempt_at = $4
 WHERE id = $1;
 
+-- name: UpdateDelivery :one
+UPDATE deliveries
+SET status = $2,
+    attempts = $3,
+    next_attempt_at = $4
+WHERE id = $1
+RETURNING *;
+
+-- name: DeleteDelivery :exec
+DELETE FROM deliveries
+WHERE id = $1;
+
+-- name: DeleteDeliveryByIdAndUser :exec
+DELETE FROM deliveries d
+USING endpoints ep, applications a
+WHERE d.id = $1
+  AND d.endpoint_id = ep.id
+  AND ep.application_id = a.id
+  AND a.user_id = $2;
+
 -- name: CountDeliveriesByApplicationId :one
 SELECT COUNT(*)
 FROM deliveries d
@@ -346,14 +370,9 @@ INSERT INTO delivery_attempts (
 )
 RETURNING *;
 
--- name: ListDeliveryAttemptsByDeliveryId :many
-SELECT da.*
-FROM delivery_attempts da
-JOIN deliveries d ON da.delivery_id = d.id
-JOIN endpoints ep ON d.endpoint_id = ep.id
-JOIN applications a ON ep.application_id = a.id
-WHERE da.delivery_id = $1 AND a.user_id = $2
-ORDER BY da.attempt_number ASC;
+-- name: GetDeliveryAttempt :one
+SELECT * FROM delivery_attempts
+WHERE id = $1 LIMIT 1;
 
 -- name: GetDeliveryAttemptById :one
 SELECT da.*
@@ -363,6 +382,34 @@ JOIN endpoints ep ON d.endpoint_id = ep.id
 JOIN applications a ON ep.application_id = a.id
 WHERE da.id = $1 AND a.user_id = $2
 LIMIT 1;
+
+-- name: ListDeliveryAttemptsByDeliveryId :many
+SELECT da.*
+FROM delivery_attempts da
+JOIN deliveries d ON da.delivery_id = d.id
+JOIN endpoints ep ON d.endpoint_id = ep.id
+JOIN applications a ON ep.application_id = a.id
+WHERE da.delivery_id = $1 AND a.user_id = $2
+ORDER BY da.attempt_number ASC;
+
+-- name: UpdateDeliveryAttempt :one
+UPDATE delivery_attempts
+SET attempt_number = $2,
+    request_headers = $3,
+    response_status = $4,
+    response_body = $5,
+    error_message = $6,
+    duration_ms = $7
+WHERE id = $1
+RETURNING *;
+
+-- name: DeleteDeliveryAttempt :exec
+DELETE FROM delivery_attempts
+WHERE id = $1;
+
+-- name: DeleteDeliveryAttemptsByDeliveryId :exec
+DELETE FROM delivery_attempts
+WHERE delivery_id = $1;
 
 -- name: GetAPIById :one
 SELECT * FROM api
@@ -409,4 +456,151 @@ RETURNING *;
 -- name: DeleteAPI :exec
 DELETE FROM api
 WHERE id = $1 AND user_id = $2;
+
+-- ============================================================================
+-- Processed Messages Queries
+-- ============================================================================
+
+-- name: CreateProcessedMessage :one
+INSERT INTO processed_messages (
+  message_id, consumer_name
+) VALUES (
+  $1, $2
+)
+RETURNING *;
+
+-- name: CreateProcessedMessageWithTime :one
+INSERT INTO processed_messages (
+  message_id, consumer_name, processed_at
+) VALUES (
+  $1, $2, $3
+)
+RETURNING *;
+
+-- name: GetProcessedMessage :one
+SELECT * FROM processed_messages
+WHERE message_id = $1 AND consumer_name = $2 LIMIT 1;
+
+-- name: GetProcessedMessageById :one
+SELECT * FROM processed_messages
+WHERE message_id = $1 LIMIT 1;
+
+-- name: ListProcessedMessagesByConsumer :many
+SELECT * FROM processed_messages
+WHERE consumer_name = $1
+ORDER BY processed_at DESC
+LIMIT $2 OFFSET $3;
+
+-- name: UpdateProcessedMessage :one
+UPDATE processed_messages
+SET consumer_name = $2,
+    processed_at = $3
+WHERE message_id = $1
+RETURNING *;
+
+-- name: DeleteProcessedMessage :exec
+DELETE FROM processed_messages
+WHERE message_id = $1;
+
+-- name: DeleteProcessedMessageByConsumer :exec
+DELETE FROM processed_messages
+WHERE message_id = $1 AND consumer_name = $2;
+
+-- ============================================================================
+-- Outbox Queries
+-- ============================================================================
+
+-- name: CreateOutbox :one
+INSERT INTO outbox (
+  aggregate_id, event_type, payload
+) VALUES (
+  $1, $2, $3
+)
+RETURNING *;
+
+-- name: CreateOutboxWithPublishedAt :one
+INSERT INTO outbox (
+  aggregate_id, event_type, payload, published_at
+) VALUES (
+  $1, $2, $3, $4
+)
+RETURNING *;
+
+-- name: GetOutboxById :one
+SELECT * FROM outbox
+WHERE id = $1 LIMIT 1;
+
+-- name: ListUnpublishedOutbox :many
+SELECT * FROM outbox
+WHERE published_at IS NULL
+ORDER BY created_at ASC
+LIMIT $1;
+
+-- name: ListOutboxByAggregateId :many
+SELECT * FROM outbox
+WHERE aggregate_id = $1
+ORDER BY created_at DESC;
+
+-- name: UpdateOutbox :one
+UPDATE outbox
+SET aggregate_id = $2,
+    event_type = $3,
+    payload = $4,
+    published_at = $5
+WHERE id = $1
+RETURNING *;
+
+-- name: MarkOutboxAsPublished :one
+UPDATE outbox
+SET published_at = $2
+WHERE id = $1
+RETURNING *;
+
+-- name: DeleteOutbox :exec
+DELETE FROM outbox
+WHERE id = $1;
+
+-- name: DeletePublishedOutbox :exec
+DELETE FROM outbox
+WHERE published_at IS NOT NULL AND published_at < $1;
+
+-- ============================================================================
+-- Processed Webhooks Queries
+-- ============================================================================
+
+-- name: CreateProcessedWebhook :one
+INSERT INTO processed_webhooks (
+  event_id
+) VALUES (
+  $1
+)
+RETURNING *;
+
+-- name: CreateProcessedWebhookWithTime :one
+INSERT INTO processed_webhooks (
+  event_id, processed_at
+) VALUES (
+  $1, $2
+)
+RETURNING *;
+
+-- name: GetProcessedWebhook :one
+SELECT * FROM processed_webhooks
+WHERE event_id = $1 LIMIT 1;
+
+-- name: ListProcessedWebhooks :many
+SELECT * FROM processed_webhooks
+ORDER BY processed_at DESC
+LIMIT $1 OFFSET $2;
+
+-- name: UpdateProcessedWebhook :one
+UPDATE processed_webhooks
+SET processed_at = $2
+WHERE event_id = $1
+RETURNING *;
+
+-- name: DeleteProcessedWebhook :exec
+DELETE FROM processed_webhooks
+WHERE event_id = $1;
+
 

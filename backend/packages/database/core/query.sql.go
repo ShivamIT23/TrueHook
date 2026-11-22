@@ -344,6 +344,162 @@ func (q *Queries) CreateEventType(ctx context.Context, arg CreateEventTypeParams
 	return i, err
 }
 
+const createOutbox = `-- name: CreateOutbox :one
+
+INSERT INTO outbox (
+  aggregate_id, event_type, payload
+) VALUES (
+  $1, $2, $3
+)
+RETURNING id, aggregate_id, event_type, payload, published_at, created_at
+`
+
+type CreateOutboxParams struct {
+	AggregateID pgtype.UUID
+	EventType   string
+	Payload     []byte
+}
+
+// ============================================================================
+// Outbox Queries
+// ============================================================================
+func (q *Queries) CreateOutbox(ctx context.Context, arg CreateOutboxParams) (Outbox, error) {
+	row := q.db.QueryRow(ctx, createOutbox, arg.AggregateID, arg.EventType, arg.Payload)
+	var i Outbox
+	err := row.Scan(
+		&i.ID,
+		&i.AggregateID,
+		&i.EventType,
+		&i.Payload,
+		&i.PublishedAt,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const createOutboxWithPublishedAt = `-- name: CreateOutboxWithPublishedAt :one
+INSERT INTO outbox (
+  aggregate_id, event_type, payload, published_at
+) VALUES (
+  $1, $2, $3, $4
+)
+RETURNING id, aggregate_id, event_type, payload, published_at, created_at
+`
+
+type CreateOutboxWithPublishedAtParams struct {
+	AggregateID pgtype.UUID
+	EventType   string
+	Payload     []byte
+	PublishedAt pgtype.Timestamptz
+}
+
+func (q *Queries) CreateOutboxWithPublishedAt(ctx context.Context, arg CreateOutboxWithPublishedAtParams) (Outbox, error) {
+	row := q.db.QueryRow(ctx, createOutboxWithPublishedAt,
+		arg.AggregateID,
+		arg.EventType,
+		arg.Payload,
+		arg.PublishedAt,
+	)
+	var i Outbox
+	err := row.Scan(
+		&i.ID,
+		&i.AggregateID,
+		&i.EventType,
+		&i.Payload,
+		&i.PublishedAt,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const createProcessedMessage = `-- name: CreateProcessedMessage :one
+
+INSERT INTO processed_messages (
+  message_id, consumer_name
+) VALUES (
+  $1, $2
+)
+RETURNING message_id, consumer_name, processed_at
+`
+
+type CreateProcessedMessageParams struct {
+	MessageID    pgtype.UUID
+	ConsumerName string
+}
+
+// ============================================================================
+// Processed Messages Queries
+// ============================================================================
+func (q *Queries) CreateProcessedMessage(ctx context.Context, arg CreateProcessedMessageParams) (ProcessedMessage, error) {
+	row := q.db.QueryRow(ctx, createProcessedMessage, arg.MessageID, arg.ConsumerName)
+	var i ProcessedMessage
+	err := row.Scan(&i.MessageID, &i.ConsumerName, &i.ProcessedAt)
+	return i, err
+}
+
+const createProcessedMessageWithTime = `-- name: CreateProcessedMessageWithTime :one
+INSERT INTO processed_messages (
+  message_id, consumer_name, processed_at
+) VALUES (
+  $1, $2, $3
+)
+RETURNING message_id, consumer_name, processed_at
+`
+
+type CreateProcessedMessageWithTimeParams struct {
+	MessageID    pgtype.UUID
+	ConsumerName string
+	ProcessedAt  pgtype.Timestamptz
+}
+
+func (q *Queries) CreateProcessedMessageWithTime(ctx context.Context, arg CreateProcessedMessageWithTimeParams) (ProcessedMessage, error) {
+	row := q.db.QueryRow(ctx, createProcessedMessageWithTime, arg.MessageID, arg.ConsumerName, arg.ProcessedAt)
+	var i ProcessedMessage
+	err := row.Scan(&i.MessageID, &i.ConsumerName, &i.ProcessedAt)
+	return i, err
+}
+
+const createProcessedWebhook = `-- name: CreateProcessedWebhook :one
+
+INSERT INTO processed_webhooks (
+  event_id
+) VALUES (
+  $1
+)
+RETURNING event_id, processed_at
+`
+
+// ============================================================================
+// Processed Webhooks Queries
+// ============================================================================
+func (q *Queries) CreateProcessedWebhook(ctx context.Context, eventID string) (ProcessedWebhook, error) {
+	row := q.db.QueryRow(ctx, createProcessedWebhook, eventID)
+	var i ProcessedWebhook
+	err := row.Scan(&i.EventID, &i.ProcessedAt)
+	return i, err
+}
+
+const createProcessedWebhookWithTime = `-- name: CreateProcessedWebhookWithTime :one
+INSERT INTO processed_webhooks (
+  event_id, processed_at
+) VALUES (
+  $1, $2
+)
+RETURNING event_id, processed_at
+`
+
+type CreateProcessedWebhookWithTimeParams struct {
+	EventID     string
+	ProcessedAt pgtype.Timestamptz
+}
+
+func (q *Queries) CreateProcessedWebhookWithTime(ctx context.Context, arg CreateProcessedWebhookWithTimeParams) (ProcessedWebhook, error) {
+	row := q.db.QueryRow(ctx, createProcessedWebhookWithTime, arg.EventID, arg.ProcessedAt)
+	var i ProcessedWebhook
+	err := row.Scan(&i.EventID, &i.ProcessedAt)
+	return i, err
+}
+
 const createUser = `-- name: CreateUser :one
 INSERT INTO users (
   name, email, password_hash
@@ -403,6 +559,55 @@ func (q *Queries) DeleteApplication(ctx context.Context, arg DeleteApplicationPa
 	return err
 }
 
+const deleteDelivery = `-- name: DeleteDelivery :exec
+DELETE FROM deliveries
+WHERE id = $1
+`
+
+func (q *Queries) DeleteDelivery(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, deleteDelivery, id)
+	return err
+}
+
+const deleteDeliveryAttempt = `-- name: DeleteDeliveryAttempt :exec
+DELETE FROM delivery_attempts
+WHERE id = $1
+`
+
+func (q *Queries) DeleteDeliveryAttempt(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, deleteDeliveryAttempt, id)
+	return err
+}
+
+const deleteDeliveryAttemptsByDeliveryId = `-- name: DeleteDeliveryAttemptsByDeliveryId :exec
+DELETE FROM delivery_attempts
+WHERE delivery_id = $1
+`
+
+func (q *Queries) DeleteDeliveryAttemptsByDeliveryId(ctx context.Context, deliveryID pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, deleteDeliveryAttemptsByDeliveryId, deliveryID)
+	return err
+}
+
+const deleteDeliveryByIdAndUser = `-- name: DeleteDeliveryByIdAndUser :exec
+DELETE FROM deliveries d
+USING endpoints ep, applications a
+WHERE d.id = $1
+  AND d.endpoint_id = ep.id
+  AND ep.application_id = a.id
+  AND a.user_id = $2
+`
+
+type DeleteDeliveryByIdAndUserParams struct {
+	ID     pgtype.UUID
+	UserID pgtype.UUID
+}
+
+func (q *Queries) DeleteDeliveryByIdAndUser(ctx context.Context, arg DeleteDeliveryByIdAndUserParams) error {
+	_, err := q.db.Exec(ctx, deleteDeliveryByIdAndUser, arg.ID, arg.UserID)
+	return err
+}
+
 const deleteEndpointEventTypesByEndpointId = `-- name: DeleteEndpointEventTypesByEndpointId :exec
 DELETE FROM endpoint_event_types
 WHERE endpoint_id = $1
@@ -446,6 +651,61 @@ type DeleteEventTypeParams struct {
 
 func (q *Queries) DeleteEventType(ctx context.Context, arg DeleteEventTypeParams) error {
 	_, err := q.db.Exec(ctx, deleteEventType, arg.ID, arg.UserID)
+	return err
+}
+
+const deleteOutbox = `-- name: DeleteOutbox :exec
+DELETE FROM outbox
+WHERE id = $1
+`
+
+func (q *Queries) DeleteOutbox(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, deleteOutbox, id)
+	return err
+}
+
+const deleteProcessedMessage = `-- name: DeleteProcessedMessage :exec
+DELETE FROM processed_messages
+WHERE message_id = $1
+`
+
+func (q *Queries) DeleteProcessedMessage(ctx context.Context, messageID pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, deleteProcessedMessage, messageID)
+	return err
+}
+
+const deleteProcessedMessageByConsumer = `-- name: DeleteProcessedMessageByConsumer :exec
+DELETE FROM processed_messages
+WHERE message_id = $1 AND consumer_name = $2
+`
+
+type DeleteProcessedMessageByConsumerParams struct {
+	MessageID    pgtype.UUID
+	ConsumerName string
+}
+
+func (q *Queries) DeleteProcessedMessageByConsumer(ctx context.Context, arg DeleteProcessedMessageByConsumerParams) error {
+	_, err := q.db.Exec(ctx, deleteProcessedMessageByConsumer, arg.MessageID, arg.ConsumerName)
+	return err
+}
+
+const deleteProcessedWebhook = `-- name: DeleteProcessedWebhook :exec
+DELETE FROM processed_webhooks
+WHERE event_id = $1
+`
+
+func (q *Queries) DeleteProcessedWebhook(ctx context.Context, eventID string) error {
+	_, err := q.db.Exec(ctx, deleteProcessedWebhook, eventID)
+	return err
+}
+
+const deletePublishedOutbox = `-- name: DeletePublishedOutbox :exec
+DELETE FROM outbox
+WHERE published_at IS NOT NULL AND published_at < $1
+`
+
+func (q *Queries) DeletePublishedOutbox(ctx context.Context, publishedAt pgtype.Timestamptz) error {
+	_, err := q.db.Exec(ctx, deletePublishedOutbox, publishedAt)
 	return err
 }
 
@@ -649,6 +909,48 @@ func (q *Queries) GetApplicationsByUserId(ctx context.Context, userID pgtype.UUI
 		return nil, err
 	}
 	return items, nil
+}
+
+const getDelivery = `-- name: GetDelivery :one
+SELECT id, event_id, endpoint_id, status, attempts, next_attempt_at, created_at FROM deliveries
+WHERE id = $1 LIMIT 1
+`
+
+func (q *Queries) GetDelivery(ctx context.Context, id pgtype.UUID) (Delivery, error) {
+	row := q.db.QueryRow(ctx, getDelivery, id)
+	var i Delivery
+	err := row.Scan(
+		&i.ID,
+		&i.EventID,
+		&i.EndpointID,
+		&i.Status,
+		&i.Attempts,
+		&i.NextAttemptAt,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const getDeliveryAttempt = `-- name: GetDeliveryAttempt :one
+SELECT id, delivery_id, attempt_number, request_headers, response_status, response_body, error_message, duration_ms, created_at FROM delivery_attempts
+WHERE id = $1 LIMIT 1
+`
+
+func (q *Queries) GetDeliveryAttempt(ctx context.Context, id pgtype.UUID) (DeliveryAttempt, error) {
+	row := q.db.QueryRow(ctx, getDeliveryAttempt, id)
+	var i DeliveryAttempt
+	err := row.Scan(
+		&i.ID,
+		&i.DeliveryID,
+		&i.AttemptNumber,
+		&i.RequestHeaders,
+		&i.ResponseStatus,
+		&i.ResponseBody,
+		&i.ErrorMessage,
+		&i.DurationMs,
+		&i.CreatedAt,
+	)
+	return i, err
 }
 
 const getDeliveryAttemptById = `-- name: GetDeliveryAttemptById :one
@@ -1014,6 +1316,66 @@ func (q *Queries) GetEventTypesByEndpointId(ctx context.Context, endpointID pgty
 		return nil, err
 	}
 	return items, nil
+}
+
+const getOutboxById = `-- name: GetOutboxById :one
+SELECT id, aggregate_id, event_type, payload, published_at, created_at FROM outbox
+WHERE id = $1 LIMIT 1
+`
+
+func (q *Queries) GetOutboxById(ctx context.Context, id pgtype.UUID) (Outbox, error) {
+	row := q.db.QueryRow(ctx, getOutboxById, id)
+	var i Outbox
+	err := row.Scan(
+		&i.ID,
+		&i.AggregateID,
+		&i.EventType,
+		&i.Payload,
+		&i.PublishedAt,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const getProcessedMessage = `-- name: GetProcessedMessage :one
+SELECT message_id, consumer_name, processed_at FROM processed_messages
+WHERE message_id = $1 AND consumer_name = $2 LIMIT 1
+`
+
+type GetProcessedMessageParams struct {
+	MessageID    pgtype.UUID
+	ConsumerName string
+}
+
+func (q *Queries) GetProcessedMessage(ctx context.Context, arg GetProcessedMessageParams) (ProcessedMessage, error) {
+	row := q.db.QueryRow(ctx, getProcessedMessage, arg.MessageID, arg.ConsumerName)
+	var i ProcessedMessage
+	err := row.Scan(&i.MessageID, &i.ConsumerName, &i.ProcessedAt)
+	return i, err
+}
+
+const getProcessedMessageById = `-- name: GetProcessedMessageById :one
+SELECT message_id, consumer_name, processed_at FROM processed_messages
+WHERE message_id = $1 LIMIT 1
+`
+
+func (q *Queries) GetProcessedMessageById(ctx context.Context, messageID pgtype.UUID) (ProcessedMessage, error) {
+	row := q.db.QueryRow(ctx, getProcessedMessageById, messageID)
+	var i ProcessedMessage
+	err := row.Scan(&i.MessageID, &i.ConsumerName, &i.ProcessedAt)
+	return i, err
+}
+
+const getProcessedWebhook = `-- name: GetProcessedWebhook :one
+SELECT event_id, processed_at FROM processed_webhooks
+WHERE event_id = $1 LIMIT 1
+`
+
+func (q *Queries) GetProcessedWebhook(ctx context.Context, eventID string) (ProcessedWebhook, error) {
+	row := q.db.QueryRow(ctx, getProcessedWebhook, eventID)
+	var i ProcessedWebhook
+	err := row.Scan(&i.EventID, &i.ProcessedAt)
+	return i, err
 }
 
 const getSubscribedEventTypeIdsByEndpointId = `-- name: GetSubscribedEventTypeIdsByEndpointId :many
@@ -1468,6 +1830,137 @@ func (q *Queries) ListEventsByApplicationId(ctx context.Context, arg ListEventsB
 	return items, nil
 }
 
+const listOutboxByAggregateId = `-- name: ListOutboxByAggregateId :many
+SELECT id, aggregate_id, event_type, payload, published_at, created_at FROM outbox
+WHERE aggregate_id = $1
+ORDER BY created_at DESC
+`
+
+func (q *Queries) ListOutboxByAggregateId(ctx context.Context, aggregateID pgtype.UUID) ([]Outbox, error) {
+	rows, err := q.db.Query(ctx, listOutboxByAggregateId, aggregateID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Outbox
+	for rows.Next() {
+		var i Outbox
+		if err := rows.Scan(
+			&i.ID,
+			&i.AggregateID,
+			&i.EventType,
+			&i.Payload,
+			&i.PublishedAt,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listProcessedMessagesByConsumer = `-- name: ListProcessedMessagesByConsumer :many
+SELECT message_id, consumer_name, processed_at FROM processed_messages
+WHERE consumer_name = $1
+ORDER BY processed_at DESC
+LIMIT $2 OFFSET $3
+`
+
+type ListProcessedMessagesByConsumerParams struct {
+	ConsumerName string
+	Limit        int32
+	Offset       int32
+}
+
+func (q *Queries) ListProcessedMessagesByConsumer(ctx context.Context, arg ListProcessedMessagesByConsumerParams) ([]ProcessedMessage, error) {
+	rows, err := q.db.Query(ctx, listProcessedMessagesByConsumer, arg.ConsumerName, arg.Limit, arg.Offset)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ProcessedMessage
+	for rows.Next() {
+		var i ProcessedMessage
+		if err := rows.Scan(&i.MessageID, &i.ConsumerName, &i.ProcessedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listProcessedWebhooks = `-- name: ListProcessedWebhooks :many
+SELECT event_id, processed_at FROM processed_webhooks
+ORDER BY processed_at DESC
+LIMIT $1 OFFSET $2
+`
+
+type ListProcessedWebhooksParams struct {
+	Limit  int32
+	Offset int32
+}
+
+func (q *Queries) ListProcessedWebhooks(ctx context.Context, arg ListProcessedWebhooksParams) ([]ProcessedWebhook, error) {
+	rows, err := q.db.Query(ctx, listProcessedWebhooks, arg.Limit, arg.Offset)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ProcessedWebhook
+	for rows.Next() {
+		var i ProcessedWebhook
+		if err := rows.Scan(&i.EventID, &i.ProcessedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listUnpublishedOutbox = `-- name: ListUnpublishedOutbox :many
+SELECT id, aggregate_id, event_type, payload, published_at, created_at FROM outbox
+WHERE published_at IS NULL
+ORDER BY created_at ASC
+LIMIT $1
+`
+
+func (q *Queries) ListUnpublishedOutbox(ctx context.Context, limit int32) ([]Outbox, error) {
+	rows, err := q.db.Query(ctx, listUnpublishedOutbox, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Outbox
+	for rows.Next() {
+		var i Outbox
+		if err := rows.Scan(
+			&i.ID,
+			&i.AggregateID,
+			&i.EventType,
+			&i.Payload,
+			&i.PublishedAt,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listUsers = `-- name: ListUsers :many
 SELECT id, logo_url, name, email, password_hash, created_at FROM users
 ORDER BY email
@@ -1498,6 +1991,32 @@ func (q *Queries) ListUsers(ctx context.Context) ([]User, error) {
 		return nil, err
 	}
 	return items, nil
+}
+
+const markOutboxAsPublished = `-- name: MarkOutboxAsPublished :one
+UPDATE outbox
+SET published_at = $2
+WHERE id = $1
+RETURNING id, aggregate_id, event_type, payload, published_at, created_at
+`
+
+type MarkOutboxAsPublishedParams struct {
+	ID          pgtype.UUID
+	PublishedAt pgtype.Timestamptz
+}
+
+func (q *Queries) MarkOutboxAsPublished(ctx context.Context, arg MarkOutboxAsPublishedParams) (Outbox, error) {
+	row := q.db.QueryRow(ctx, markOutboxAsPublished, arg.ID, arg.PublishedAt)
+	var i Outbox
+	err := row.Scan(
+		&i.ID,
+		&i.AggregateID,
+		&i.EventType,
+		&i.Payload,
+		&i.PublishedAt,
+		&i.CreatedAt,
+	)
+	return i, err
 }
 
 const regenerateAPIKey = `-- name: RegenerateAPIKey :one
@@ -1658,6 +2177,89 @@ func (q *Queries) UpdateApplication(ctx context.Context, arg UpdateApplicationPa
 	return err
 }
 
+const updateDelivery = `-- name: UpdateDelivery :one
+UPDATE deliveries
+SET status = $2,
+    attempts = $3,
+    next_attempt_at = $4
+WHERE id = $1
+RETURNING id, event_id, endpoint_id, status, attempts, next_attempt_at, created_at
+`
+
+type UpdateDeliveryParams struct {
+	ID            pgtype.UUID
+	Status        string
+	Attempts      pgtype.Int4
+	NextAttemptAt pgtype.Timestamptz
+}
+
+func (q *Queries) UpdateDelivery(ctx context.Context, arg UpdateDeliveryParams) (Delivery, error) {
+	row := q.db.QueryRow(ctx, updateDelivery,
+		arg.ID,
+		arg.Status,
+		arg.Attempts,
+		arg.NextAttemptAt,
+	)
+	var i Delivery
+	err := row.Scan(
+		&i.ID,
+		&i.EventID,
+		&i.EndpointID,
+		&i.Status,
+		&i.Attempts,
+		&i.NextAttemptAt,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const updateDeliveryAttempt = `-- name: UpdateDeliveryAttempt :one
+UPDATE delivery_attempts
+SET attempt_number = $2,
+    request_headers = $3,
+    response_status = $4,
+    response_body = $5,
+    error_message = $6,
+    duration_ms = $7
+WHERE id = $1
+RETURNING id, delivery_id, attempt_number, request_headers, response_status, response_body, error_message, duration_ms, created_at
+`
+
+type UpdateDeliveryAttemptParams struct {
+	ID             pgtype.UUID
+	AttemptNumber  int32
+	RequestHeaders []byte
+	ResponseStatus pgtype.Int4
+	ResponseBody   pgtype.Text
+	ErrorMessage   pgtype.Text
+	DurationMs     pgtype.Int4
+}
+
+func (q *Queries) UpdateDeliveryAttempt(ctx context.Context, arg UpdateDeliveryAttemptParams) (DeliveryAttempt, error) {
+	row := q.db.QueryRow(ctx, updateDeliveryAttempt,
+		arg.ID,
+		arg.AttemptNumber,
+		arg.RequestHeaders,
+		arg.ResponseStatus,
+		arg.ResponseBody,
+		arg.ErrorMessage,
+		arg.DurationMs,
+	)
+	var i DeliveryAttempt
+	err := row.Scan(
+		&i.ID,
+		&i.DeliveryID,
+		&i.AttemptNumber,
+		&i.RequestHeaders,
+		&i.ResponseStatus,
+		&i.ResponseBody,
+		&i.ErrorMessage,
+		&i.DurationMs,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const updateDeliveryStatus = `-- name: UpdateDeliveryStatus :exec
 UPDATE deliveries
 SET status = $2, attempts = $3, next_attempt_at = $4
@@ -1738,6 +2340,84 @@ func (q *Queries) UpdateEventType(ctx context.Context, arg UpdateEventTypeParams
 		arg.Description,
 	)
 	return err
+}
+
+const updateOutbox = `-- name: UpdateOutbox :one
+UPDATE outbox
+SET aggregate_id = $2,
+    event_type = $3,
+    payload = $4,
+    published_at = $5
+WHERE id = $1
+RETURNING id, aggregate_id, event_type, payload, published_at, created_at
+`
+
+type UpdateOutboxParams struct {
+	ID          pgtype.UUID
+	AggregateID pgtype.UUID
+	EventType   string
+	Payload     []byte
+	PublishedAt pgtype.Timestamptz
+}
+
+func (q *Queries) UpdateOutbox(ctx context.Context, arg UpdateOutboxParams) (Outbox, error) {
+	row := q.db.QueryRow(ctx, updateOutbox,
+		arg.ID,
+		arg.AggregateID,
+		arg.EventType,
+		arg.Payload,
+		arg.PublishedAt,
+	)
+	var i Outbox
+	err := row.Scan(
+		&i.ID,
+		&i.AggregateID,
+		&i.EventType,
+		&i.Payload,
+		&i.PublishedAt,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const updateProcessedMessage = `-- name: UpdateProcessedMessage :one
+UPDATE processed_messages
+SET consumer_name = $2,
+    processed_at = $3
+WHERE message_id = $1
+RETURNING message_id, consumer_name, processed_at
+`
+
+type UpdateProcessedMessageParams struct {
+	MessageID    pgtype.UUID
+	ConsumerName string
+	ProcessedAt  pgtype.Timestamptz
+}
+
+func (q *Queries) UpdateProcessedMessage(ctx context.Context, arg UpdateProcessedMessageParams) (ProcessedMessage, error) {
+	row := q.db.QueryRow(ctx, updateProcessedMessage, arg.MessageID, arg.ConsumerName, arg.ProcessedAt)
+	var i ProcessedMessage
+	err := row.Scan(&i.MessageID, &i.ConsumerName, &i.ProcessedAt)
+	return i, err
+}
+
+const updateProcessedWebhook = `-- name: UpdateProcessedWebhook :one
+UPDATE processed_webhooks
+SET processed_at = $2
+WHERE event_id = $1
+RETURNING event_id, processed_at
+`
+
+type UpdateProcessedWebhookParams struct {
+	EventID     string
+	ProcessedAt pgtype.Timestamptz
+}
+
+func (q *Queries) UpdateProcessedWebhook(ctx context.Context, arg UpdateProcessedWebhookParams) (ProcessedWebhook, error) {
+	row := q.db.QueryRow(ctx, updateProcessedWebhook, arg.EventID, arg.ProcessedAt)
+	var i ProcessedWebhook
+	err := row.Scan(&i.EventID, &i.ProcessedAt)
+	return i, err
 }
 
 const updateUser = `-- name: UpdateUser :exec

@@ -118,6 +118,14 @@ CREATE TABLE IF NOT EXISTS outbox (
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS processed_messages (
+    message_id UUID PRIMARY KEY,
+    consumer_name VARCHAR(100) NOT NULL,
+    processed_at TIMESTAMPTZ DEFAULT NOW(),
+
+    UNIQUE(message_id, consumer_name)
+);
+
 CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);
 CREATE INDEX IF NOT EXISTS idx_applications_user_id ON applications(user_id);
 CREATE INDEX IF NOT EXISTS idx_endpoints_application_id ON endpoints(application_id);
@@ -127,5 +135,6 @@ CREATE INDEX IF NOT EXISTS idx_deliveries_endpoint_id ON deliveries(endpoint_id)
 CREATE INDEX IF NOT EXISTS idx_deliveries_status_next_attempt ON deliveries(status, next_attempt_at);
 CREATE INDEX IF NOT EXISTS idx_delivery_attempts_delivery_id ON delivery_attempts(delivery_id);
 CREATE INDEX IF NOT EXISTS idx_outbox_published_at ON outbox(published_at);
+CREATE INDEX IF NOT EXISTS idx_processed_messages_consumer ON processed_messages(consumer_name);
 CREATE INDEX IF NOT EXISTS idx_api_user_id ON api(user_id);
 CREATE INDEX IF NOT EXISTS idx_api_api_key ON api(api_key);
