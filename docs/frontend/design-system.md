@@ -4,7 +4,7 @@
 
 TrueHook employs a strict 3-color palette engineered for deep focus, clarity, and minimalist developer tooling:
 1. **`#F3EEE3` (Cream Canvas & Surfaces)**: 90% main surface canvas in light mode, text and border tones in dark mode.
-2. **`#111111` (Obsidian Canvas & Text)**: 90% main text in light mode, canvas and surface backdrops in dark mode.
+2. **`#010412` (Obsidian Canvas & Text)**: 90% main text in light mode, canvas and surface backdrops in dark mode.
 3. **`#D9541E` (Warm Terracotta Accent)**: Remaining 10% intentional accent for primary actions, buttons, links, active indicators, focus rings, highlights, and alerts.
 
 All other extraneous colors (such as nautical blue, coral red, brass gold, arbitrary grays, and multi-colored gradients) are completely eliminated.
@@ -16,9 +16,9 @@ All styles must use semantic classes mapped from `globals.css` `:root`:
 | Role | Color Value | Tailwind Utility Class | Description | Target Usage |
 | :--- | :--- | :--- | :--- | :--- |
 | **Cream Neutral** | `#F3EEE3` | `bg-background`, `bg-canvas`, `text-foreground` (dark), `text-primary-foreground` | Main canvas, card surfaces, and dark-mode high-contrast copy | **~45%** |
-| **Obsidian Dark** | `#111111` | `text-foreground` (light), `bg-background` (dark), `bg-canvas` (dark), `border-border` | High-contrast text in light mode; background canvas in dark mode; crisp borders | **~45%** |
+| **Obsidian Dark** | `#010412` | `text-foreground` (light), `bg-background` (dark), `bg-canvas` (dark), `border-border` | High-contrast text in light mode; background canvas in dark mode; crisp borders | **~45%** |
 | **Terracotta Accent** | `#D9541E` | `bg-primary`, `text-primary`, `bg-secondary`, `bg-destructive`, `ring-ring` | Sole brand accent for buttons, CTAs, links, active indicators, badges, and focus rings | **10% Max** |
-| **Neutral Surface** | `#F3EEE3` (light) / `#111111` (dark) | `bg-secondary2`, `text-secondary2` | Clean neutral background for table headers, hover states, badges, and code tags | Part of 90% |
+| **Neutral Surface** | `#F3EEE3` (light) / `#010412` (dark) | `bg-secondary2`, `text-secondary2` | Clean neutral background for table headers, hover states, badges, and code tags | Part of 90% |
 | **Error / Destructive** | `#D9541E` (light) / `#E05E28` (dark) | `text-error`, `bg-error`, `text-destructive` | Error toasts, destructive indicators, failure tags | Semantics |
 | **Warning Tone** | `#C38B22` (light) / `#E5A93C` (dark) | `text-warning`, `bg-warning` | Warning toasts, cautionary alerts | Semantics |
 | **Success Tone** | `#2D6A4F` (light) / `#4EBA6F` (dark) | `text-success`, `bg-success` | Success toasts, completion status badges | Semantics |
@@ -43,11 +43,14 @@ All styles must use semantic classes mapped from `globals.css` `:root`:
 ## 2. Palette Balance, Theme Modes & Rules
 
 ### Application Theme Modes:
-- **`apps/web`**: Light/cream mode throughout (`bg-[#F3EEE3]`, high-contrast `#111111` typography, `#D9541E` accent).
-- **`apps/dashboard`**: **Light mode for workspace views** (overview, applications, endpoints, events, deliveries, metrics) using `#F3EEE3` surfaces and `#111111` typography. **Customer `/signin` and `/signup` routes** are dark mode (`.dark`, `bg-[#111111]`, `BackgroundSVG`, `#F3EEE3` text, `#D9541E` accent).
-- **`apps/admin`**: Operator console using `#111111`, `#F3EEE3`, and `#D9541E`.
+- **`apps/web`**: Light/cream mode throughout (`bg-[#F3EEE3]`, high-contrast `#010412` typography, `#D9541E` accent).
+- **`apps/dashboard`**: Supports light and dark mode toggling via `ThemeProvider` / `ThemeToggle`, defaulting to light cream mode for workspace views (`bg-[#F3EEE3]`) with dark mode support (`bg-[#010412]`). **Customer `/signin` and `/signup` routes** are fixed dark mode (`.dark`, `bg-[#010412]`, `BackgroundSVG`, `#F3EEE3` text, `#D9541E` accent) and restore the user's active theme upon unmounting.
+- **`apps/admin`**: Operator console using `#010412`, `#F3EEE3`, and `#D9541E`.
 
-- **Major Scheme Dominance (90%)**: Cream (`#F3EEE3`) and Obsidian (`#111111`) form the foundation of every interface.
+> [!IMPORTANT]
+> **Theme Synchronization**: Theme state is centrally managed by `ThemeProvider` (`@truehook/ui/components/ui/theme-toggle`) and synchronized with `localStorage["truehook_theme"]` and the `.dark` class on `document.documentElement`. Individual routes or layout shells must NEVER manually execute `document.documentElement.classList.remove("dark")` or `add("dark")` outside of the theme context or auth exit restoration, as doing so desynchronizes React state from the DOM.
+
+- **Major Scheme Dominance (90%)**: Cream (`#F3EEE3`) and Obsidian (`#010412`) form the foundation of every interface.
 - **Sole Accent (10%)**: `#D9541E` is reserved strictly for interactive actions, focus rings, badges, status highlights, and active navigation.
 - **No Palette Creep**: Extraneous colors, blues, greens, yellows, and heavy drop shadows are completely prohibited.
 
@@ -59,14 +62,16 @@ All styles must use semantic classes mapped from `globals.css` `:root`:
 2. **Whitespace & Rhythm**: Generous, deliberate whitespace (`p-4`, `p-6`, `gap-4`) creates hierarchy without resorting to heavy containers.
 3. **Borders over Shadows**: Use clean 1px borders (`border border-border`) with subtle opacity rather than heavy fuzzy drop shadows.
 4. **Subtle Micro-Interactions**:
-   - **Button Hover**: Terracotta action buttons (`+ Create Event Type`, `+ Publish Event`, etc.) shift to deep burnt terracotta (`#B83D0E`), lift with a crisp micro-elevation (`translateY(-1.5px)`), and cast a warm accent glow (`box-shadow: 0 4px 14px rgba(217, 84, 30, 0.35)`). Outline/canvas buttons tint to `#E8E2D5` with border definition.
+   - **Button Hover**: Terracotta action buttons (`+ Create Event Type`, `+ Publish Event`, etc.) shift to deep burnt terracotta (`#B83D0E`), lift with a crisp micro-elevation (`translateY(-1.5px)`), scale subtly by 0.02 (`hover:scale-[1.02]`), and cast a warm accent glow (`box-shadow: 0 4px 14px rgba(217, 84, 30, 0.35)`). Outline/canvas buttons tint subtly (`hover:bg-[#E8E2D5]` in light mode, `hover:bg-[#F3EEE3]/10` in dark mode) with `hover:scale-[1.02]` without adding or brightening borders on hover.
    - **Click/Press**: Tactile press down feedback (`active:scale-[0.98]` and `translateY(0)`).
    - **Transitions**: Snappy 150ms transitions (`transition: all 150ms cubic-bezier(0.16, 1, 0.3, 1)`).
    - **Links**: Clear color shift (`hover:text-primary`, `opacity: 0.88`) with underline.
    - **Text Selection**: Custom terracotta selection (`::selection { background-color: var(--primary); color: var(--primary-foreground); }`) replacing default browser blue.
-5. **Clear Typography**:
-   - Primary: `Geist Sans` / `Inter` for clean, highly legible UI copy.
-   - Monospace: `Geist Mono` for payload previews, webhook URLs, headers, signatures, and UUIDs.
+5. **Clear Typography & Ultra-Smooth Font Rendering**:
+   - Primary: `Geist` / `Inter` (`--font-geist-sans`, `--font-inter`) for clean, ultra-smooth UI copy.
+   - Monospace: `Geist Mono` (`--font-geist-mono`) for payload previews, webhook URLs, headers, signatures, and UUIDs.
+   - **Font Smoothing Standards**: All HTML shells and typography components (`Heading`, `SubHeading`, `SubPara`) enforce `-webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11'`.
+   - **Tight Letter Tracking**: Headings default to `tracking-tight` with proportional line heights to avoid clunky or raster-fringed letterforms.
 
 ---
 
@@ -76,22 +81,23 @@ Theme variables are declared in `apps/{app}/src/app/globals.css`:
 
 ```css
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 :root {
   --background: #F3EEE3;
-  --foreground: #111111;
+  --foreground: #010412;
   --canvas: #F3EEE3;
   --primary: #D9541E;
   --primary-foreground: #F3EEE3;
   --secondary: #D9541E;
   --secondary-foreground: #F3EEE3;
   --secondary2: #F3EEE3;
-  --secondary2-foreground: #111111;
+  --secondary2-foreground: #010412;
   --accent: #D9541E;
   --accent-foreground: #F3EEE3;
   --destructive: #D9541E;
   --destructive-foreground: #F3EEE3;
-  --border: #11111126;
+  --border: #01041226;
   --ring: #D9541E;
   --error: #D9541E;
   --warning: #C38B22;
@@ -102,14 +108,14 @@ Theme variables are declared in `apps/{app}/src/app/globals.css`:
 }
 
 .dark {
-  --background: #111111;
+  --background: #010412;
   --foreground: #F3EEE3;
-  --canvas: #111111;
+  --canvas: #010412;
   --primary: #D9541E;
   --primary-foreground: #F3EEE3;
   --secondary: #D9541E;
   --secondary-foreground: #F3EEE3;
-  --secondary2: #111111;
+  --secondary2: #010412;
   --secondary2-foreground: #F3EEE3;
   --accent: #D9541E;
   --accent-foreground: #F3EEE3;
@@ -155,4 +161,18 @@ For tactile interactive CTA buttons (such as public marketing action links and p
 - Uses `.t-raise` with `::before` pseudo-element layer for 3D elevation and inset specular highlights (`inset 0 1px 0 0 rgba(255, 255, 255, 0.2)`).
 - `.t-raise-primary` applies TrueHook's `--primary` (`#D9541E`) background on `::before` with deep terracotta hover (`#B83D0E`) and glow (`0 4px 14px rgba(217, 84, 30, 0.35)`).
 - The button surface scales `::before` down (`active:before:scale-[0.985]`) upon click/press without causing jitter or subpixel shift in the label content.
+
+---
+
+## 6. Button & Component Interaction Standards
+
+1. **Button Hover Inversion (Color & Background Switch)**:
+   - By default, all buttons must invert their foreground text `color` and `background-color` on `:hover` unless explicitly overridden with a custom style or class.
+   - Example: Solid primary (`bg-primary text-primary-foreground`) switches to `hover:bg-primary-foreground hover:text-primary`.
+2. **Button Hover Scale (0.05 Times Larger / `scale-105`)**:
+   - On hover, buttons and interactive controls scale **0.05 times larger** (`scale(1.05)` / `hover:scale-105`), paired with smooth transitions (`transition-all duration-150` or `duration-200`) and tactile click feedback (`active:scale-[0.98]`).
+3. **Close / "X" Button Standard (`packages/ui`)**:
+   - All modal dismiss, drawer close, dialog cancel, and "X" buttons must use `XButton` from `@truehook/ui/components/ui/x-button`. Never craft ad-hoc `<button><X /></button>` implementations.
+4. **Select Standard (`packages/ui`)**:
+   - All dropdown and select pickers must use `Select` (or `NativeSelect`) from `@truehook/ui/components/ui/select`. Raw unstyled `<select>` elements or isolated custom dropdowns are forbidden.
 

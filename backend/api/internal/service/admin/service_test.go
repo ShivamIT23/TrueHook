@@ -177,7 +177,7 @@ func TestAdminSignIn(t *testing.T) {
 	}
 
 	t.Run("empty email", func(t *testing.T) {
-		s := NewService(nil, jwtSecret)
+		s := NewService(nil, nil, jwtSecret)
 		_, err := s.SignIn(context.Background(), adminTypes.SignInRequest{
 			Email:    "",
 			Password: password,
@@ -188,7 +188,7 @@ func TestAdminSignIn(t *testing.T) {
 	})
 
 	t.Run("empty password", func(t *testing.T) {
-		s := NewService(nil, jwtSecret)
+		s := NewService(nil, nil, jwtSecret)
 		_, err := s.SignIn(context.Background(), adminTypes.SignInRequest{
 			Email:    adminEmail,
 			Password: "",
@@ -204,7 +204,7 @@ func TestAdminSignIn(t *testing.T) {
 				return mockRow{scanFunc: func(dest ...interface{}) error { return pgx.ErrNoRows }}
 			},
 		}
-		s := NewService(core.New(mockDB), jwtSecret)
+		s := NewService(core.New(mockDB), nil, jwtSecret)
 		_, err := s.SignIn(context.Background(), adminTypes.SignInRequest{
 			Email:    adminEmail,
 			Password: password,
@@ -228,7 +228,7 @@ func TestAdminSignIn(t *testing.T) {
 				}}
 			},
 		}
-		s := NewService(core.New(mockDB), jwtSecret)
+		s := NewService(core.New(mockDB), nil, jwtSecret)
 		_, err := s.SignIn(context.Background(), adminTypes.SignInRequest{
 			Email:    adminEmail,
 			Password: "wrongPassword",
@@ -253,7 +253,7 @@ func TestAdminSignIn(t *testing.T) {
 				}}
 			},
 		}
-		s := NewService(core.New(mockDB), jwtSecret)
+		s := NewService(core.New(mockDB), nil, jwtSecret)
 		resp, err := s.SignIn(context.Background(), adminTypes.SignInRequest{
 			Email:    adminEmail,
 			Password: password,
@@ -291,7 +291,7 @@ func TestAdminGetAllUsers(t *testing.T) {
 	userCtx := userAuthContext(userID, "user@example.com")
 
 	t.Run("unauthorized context", func(t *testing.T) {
-		s := NewService(nil, "secret")
+		s := NewService(nil, nil, "secret")
 		_, err := s.GetAllUsers(context.Background())
 		if !errors.Is(err, adminTypes.ErrNotAuthorized) {
 			t.Fatalf("expected %v, got %v", adminTypes.ErrNotAuthorized, err)
@@ -304,7 +304,7 @@ func TestAdminGetAllUsers(t *testing.T) {
 				return mockRow{scanFunc: func(dest ...interface{}) error { return pgx.ErrNoRows }}
 			},
 		}
-		s := NewService(core.New(mockDB), "secret")
+		s := NewService(core.New(mockDB), nil, "secret")
 		_, err := s.GetAllUsers(userCtx)
 		if !errors.Is(err, adminTypes.ErrAdminOnly) {
 			t.Fatalf("expected %v, got %v", adminTypes.ErrAdminOnly, err)
@@ -339,7 +339,7 @@ func TestAdminGetAllUsers(t *testing.T) {
 			},
 		}
 
-		s := NewService(core.New(mockDB), "secret")
+		s := NewService(core.New(mockDB), nil, "secret")
 		resp, err := s.GetAllUsers(adminCtx)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
@@ -363,7 +363,7 @@ func TestAdminGetUser(t *testing.T) {
 	userCtx := userAuthContext(uuid.New(), "user@example.com")
 
 	t.Run("missing or invalid id path value", func(t *testing.T) {
-		s := NewService(nil, "secret")
+		s := NewService(nil, nil, "secret")
 		req := httptest.NewRequest(http.MethodGet, "/admin/users/invalid-uuid", nil)
 		req.SetPathValue("id", "invalid-uuid")
 
@@ -379,7 +379,7 @@ func TestAdminGetUser(t *testing.T) {
 				return mockRow{scanFunc: func(dest ...interface{}) error { return pgx.ErrNoRows }}
 			},
 		}
-		s := NewService(core.New(mockDB), "secret")
+		s := NewService(core.New(mockDB), nil, "secret")
 		req := httptest.NewRequest(http.MethodGet, "/admin/users/"+targetUserID.String(), nil)
 		req.SetPathValue("id", targetUserID.String())
 
@@ -395,7 +395,7 @@ func TestAdminGetUser(t *testing.T) {
 				return mockRow{scanFunc: func(dest ...interface{}) error { return pgx.ErrNoRows }}
 			},
 		}
-		s := NewService(core.New(mockDB), "secret")
+		s := NewService(core.New(mockDB), nil, "secret")
 		req := httptest.NewRequest(http.MethodGet, "/admin/users/"+targetUserID.String(), nil)
 		req.SetPathValue("id", targetUserID.String())
 
@@ -420,7 +420,7 @@ func TestAdminGetUser(t *testing.T) {
 				}}
 			},
 		}
-		s := NewService(core.New(mockDB), "secret")
+		s := NewService(core.New(mockDB), nil, "secret")
 		req := httptest.NewRequest(http.MethodGet, "/admin/users/"+targetUserID.String(), nil)
 		req.SetPathValue("id", targetUserID.String())
 

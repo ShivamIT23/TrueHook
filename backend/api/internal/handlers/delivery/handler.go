@@ -208,3 +208,54 @@ func (h *Handler) CreateAttemptHandler(w http.ResponseWriter, r *http.Request) {
 
 	response.Success(w, http.StatusCreated, "Delivery attempt recorded successfully", attempt)
 }
+
+// GetApplicationStatsHandler handles retrieving delivery statistics for an application.
+// GET /api/v1/application/{application_id}/stats
+func (h *Handler) GetApplicationStatsHandler(w http.ResponseWriter, r *http.Request) {
+	applicationId := r.PathValue("application_id")
+	if applicationId == "" {
+		response.Fail(w, http.StatusBadRequest, "application_id is required", nil, "INVALID_APPLICATION_ID")
+		return
+	}
+
+	stats, err := h.service.GetApplicationStats(r.Context(), applicationId)
+	if err != nil {
+		switch {
+		case errors.Is(err, deliveryTypes.ErrNotAuthorized):
+			response.Fail(w, http.StatusUnauthorized, "Not authorized", nil, "UNAUTHORIZED")
+		case errors.Is(err, deliveryTypes.ErrInvalidId):
+			response.Fail(w, http.StatusBadRequest, "Invalid ID format", nil, "INVALID_ID")
+		default:
+			response.Fail(w, http.StatusInternalServerError, err.Error(), nil, "INTERNAL_ERROR")
+		}
+		return
+	}
+
+	response.Success(w, http.StatusOK, "Application delivery statistics retrieved successfully", stats)
+}
+
+// GetEndpointStatsHandler handles retrieving delivery statistics for a specific endpoint.
+// GET /api/v1/application/{application_id}/endpoints/{endpoint_id}/stats
+func (h *Handler) GetEndpointStatsHandler(w http.ResponseWriter, r *http.Request) {
+	applicationId := r.PathValue("application_id")
+	endpointId := r.PathValue("endpoint_id")
+	if applicationId == "" || endpointId == "" {
+		response.Fail(w, http.StatusBadRequest, "application_id and endpoint_id are required", nil, "INVALID_REQUEST")
+		return
+	}
+
+	stats, err := h.service.GetEndpointStats(r.Context(), applicationId, endpointId)
+	if err != nil {
+		switch {
+		case errors.Is(err, deliveryTypes.ErrNotAuthorized):
+			response.Fail(w, http.StatusUnauthorized, "Not authorized", nil, "UNAUTHORIZED")
+		case errors.Is(err, deliveryTypes.ErrInvalidId):
+			response.Fail(w, http.StatusBadRequest, "Invalid ID format", nil, "INVALID_ID")
+		default:
+			response.Fail(w, http.StatusInternalServerError, err.Error(), nil, "INTERNAL_ERROR")
+		}
+		return
+	}
+
+	response.Success(w, http.StatusOK, "Endpoint delivery statistics retrieved successfully", stats)
+}

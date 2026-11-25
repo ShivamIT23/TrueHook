@@ -1,27 +1,28 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 @source "../../../packages/ui/src";
 
 :root {
   --background: #f3eee3;
-  --foreground: #111111;
+  --foreground: #010412;
   --canvas: #f3eee3;
   --card: #f3eee3;
-  --card-foreground: #111111;
+  --card-foreground: #010412;
   --popover: #f3eee3;
-  --popover-foreground: #111111;
+  --popover-foreground: #010412;
   --primary: #d9541e;
   --primary-foreground: #f3eee3;
   --secondary: #d9541e;
   --secondary2: #e8e2d5;
   --secondary-foreground: #f3eee3;
   --muted: #f3eee3;
-  --muted-foreground: #111111a6;
+  --muted-foreground: #010412a6;
   --accent: #d9541e;
   --accent-foreground: #f3eee3;
   --destructive: #d9541e;
   --destructive-foreground: #f3eee3;
-  --border: #11111126;
-  --input: #11111126;
+  --border: #01041226;
+  --input: #01041226;
   --ring: #d9541e;
   --error: #d9541e;
   --warning: #c38b22;
@@ -32,9 +33,9 @@
 }
 
 .dark {
-  --background: #111111;
+  --background: #010412;
   --foreground: #f3eee3;
-  --canvas: #111111;
+  --canvas: #010412;
   --card: #181818;
   --card-foreground: #f3eee3;
   --popover: #181818;
@@ -111,155 +112,45 @@ body {
     Inter, -apple-system, BlinkMacSystemFont, "avenir next", avenir, helvetica, "helvetica neue", ubuntu, roboto, noto, "segoe ui", arial, sans-serif;
 }
 
-h1 {
-  font-size: 1.71429rem;
-  line-height: 2.28571rem;
-  font-weight: 600;
+/* ==========================================================================
+   View Transitions API - Ink Bleed / Fluid Theme Toggle
+   ========================================================================== */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
 }
 
-button {
-  border-radius: 0px;
+::view-transition-old(root) {
+  z-index: 1;
 }
 
-.xbutton-root {
-  border-radius: 999px !important;
+::view-transition-new(root) {
+  z-index: 999;
+  -webkit-mask-image: url('/ink.png');
+  mask-image: url('/ink.png');
+  -webkit-mask-size: 2500% 100%;
+  mask-size: 2500% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  animation: ink-reveal 0.85s steps(24) forwards;
 }
 
-/* Global interactive hover & active micro-interactions */
-button:not(:disabled),
-[role="button"]:not([aria-disabled="true"]) {
-  cursor: pointer;
-  transition: all 150ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-/* Explicit terracotta action button hover state (matches exact class, does NOT touch secondary2) */
-button[class~="bg-secondary"]:not(:disabled):hover,
-button[class~="bg-primary"]:not(:disabled):hover,
-button[class~="bg-foreground"]:not(:disabled):hover {
-  /* background-color: #B83D0E !important; */
-  /* transform: translateY(-1.5px) !important; */
-  box-shadow: 0 1px 1px 2px #d9541e29 !important;
-}
-
-button[class~="bg-canvas"]:not(:disabled):hover {
-  /* background-color: #B83D0E !important; */
-  /* transform: translateY(-1.5px) !important; */
-  box-shadow: 0 1px 1px 1px #11111129 !important;
-}
-
-/* Active pressed state */
-button:not(:disabled):active,
-[role="button"]:not([aria-disabled="true"]):active {
-  /* transform: translateY(0) scale(0.98) !important; */
-}
-
-/* XButton custom interactive styling */
-.xbutton-root {
-  border-radius: 999px;
-  color: var(--xbtn-main, #d9541e);
-  background-color: transparent;
-  transition: all 200ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.xbutton-root svg {
-  stroke: currentColor;
-  transition: transform 300ms ease;
-}
-
-.xbutton-root:hover {
-  border-radius: 999px;
-  background-color: var(--xbtn-main, #d9541e) !important;
-  color: var(--xbtn-sec, #f3eee3) !important;
-}
-
-.xbutton-root:hover svg {
-  stroke: currentColor;
-  transform: rotate(180deg);
-}
-
-a {
-  cursor: pointer;
-  transition:
-    color 120ms ease,
-    opacity 120ms ease,
-    background-color 120ms ease,
-    border-color 120ms ease,
-    text-decoration-color 120ms ease;
-}
-
-a:hover {
-  text-decoration-skip-ink: auto;
-  opacity: 0.9;
-}
-
-a:active {
-  transform: scale(0.98);
-}
-
-/* Custom subtle scrollbar for sidebar & general containers */
-.sidebar-scrollbar::-webkit-scrollbar,
-.custom-scrollbar::-webkit-scrollbar {
-  width: 5px;
-  height: 5px;
-}
-.sidebar-scrollbar::-webkit-scrollbar-track,
-.custom-scrollbar::-webkit-scrollbar-track {
-  background: transparent;
-}
-.sidebar-scrollbar::-webkit-scrollbar-thumb,
-.custom-scrollbar::-webkit-scrollbar-thumb {
-  background: var(--border);
-  border-radius: 9999px;
-}
-.sidebar-scrollbar::-webkit-scrollbar-thumb:hover,
-.custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: var(--muted-foreground);
-}
-.sidebar-scrollbar,
-.custom-scrollbar {
-  scrollbar-width: thin;
-  scrollbar-color: var(--border) transparent;
-}
-
-.toast-container {
-  position: fixed !important;
-  top: 1.25rem !important;
-  left: 0 !important;
-  right: 0 !important;
-  display: flex !important;
-  flex-direction: column !important;
-  align-items: center !important;
-  justify-content: flex-start !important;
-  pointer-events: none !important;
-  z-index: 9999 !important;
-}
-
-.toast-pill {
-  pointer-events: auto !important;
-  background-color: var(--card) !important;
-  color: var(--card-foreground) !important;
-  border: 1px solid var(--border) !important;
-  box-shadow:
-    0 4px 20px -2px rgba(0, 0, 0, 0.08),
-    0 2px 6px -1px rgba(0, 0, 0, 0.04) !important;
-  backdrop-filter: blur(8px) !important;
-  -webkit-backdrop-filter: blur(8px) !important;
-}
-
-.toast-detail {
-  transition: padding var(--toast-morph-duration) var(--toast-morph-ease);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .toast-pill,
-  .toast-detail {
-    transition: none;
+@keyframes ink-reveal {
+  0% {
+    -webkit-mask-position: 0% 0%;
+    mask-position: 0% 0%;
+  }
+  100% {
+    -webkit-mask-position: 100% 0%;
+    mask-position: 100% 0%;
   }
 }
 
-@media (prefers-reduced-transparency: reduce) {
-  .toast-pill {
-    background: var(--popover);
-    backdrop-filter: none;
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-new(root) {
+    animation: none;
+    -webkit-mask-image: none;
+    mask-image: none;
   }
 }

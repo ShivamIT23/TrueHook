@@ -1,5 +1,6 @@
 import * as React from "react";
-import { cn } from "cn";
+import { X } from "lucide-react";
+import { cn } from "../../lib/utils";
 
 export interface XButtonProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement> {
@@ -28,8 +29,8 @@ export const XButton = React.forwardRef<HTMLButtonElement, XButtonProps>(
     {
       className,
       style,
-      width,
-      height,
+      width = 32,
+      height = 32,
       mainColor,
       maincolor,
       secondaryColor,
@@ -68,15 +69,22 @@ export const XButton = React.forwardRef<HTMLButtonElement, XButtonProps>(
         borderStyle === "none"
           ? "transparent"
           : borderStyle === "solid"
-          ? resolvedMain
-          : isHovered
-          ? resolvedMain
-          : "var(--border, rgba(17, 17, 17, 0.15))",
+            ? resolvedMain
+            : isHovered
+              ? resolvedMain
+              : "var(--border, rgba(17, 17, 17, 0.15))",
       transform:
         shouldRotateSelf && isHovered ? "rotate(180deg)" : undefined,
       "--xbtn-main": resolvedMain,
       "--xbtn-sec": resolvedSecondary,
     } as React.CSSProperties;
+
+    const iconSize =
+      typeof width === "number" && width <= 22
+        ? "h-3.5 w-3.5"
+        : typeof width === "number" && width >= 36
+        ? "h-5 w-5"
+        : "h-4 w-4";
 
     return (
       <button
@@ -92,18 +100,18 @@ export const XButton = React.forwardRef<HTMLButtonElement, XButtonProps>(
           onMouseLeave?.(e);
         }}
         className={cn(
-          "xbutton-root group/xbtn inline-flex items-center justify-center gap-1.5 font-medium text-xs whitespace-nowrap outline-none select-none cursor-pointer transition-all duration-200 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50",
+          "xbutton-root group/xbtn inline-flex items-center justify-center gap-1.5 font-medium text-xs whitespace-nowrap rounded-none outline-none select-none cursor-pointer transition-all duration-200 hover:scale-105 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50",
           width && height ? "p-0" : "px-3 py-1.5",
           borderStyle === "none" ? "border-0" : "border",
           shouldRotateIcon &&
-            "[&_svg]:transition-transform [&_svg]:duration-300 [&_svg]:shrink-0 hover:[&_svg]:rotate-180 group-hover/xbtn:[&_svg]:rotate-180",
+          "[&_svg]:transition-transform [&_svg]:duration-300 [&_svg]:shrink-0 hover:[&_svg]:rotate-180 group-hover/xbtn:[&_svg]:rotate-180",
           shouldRotateSelf &&
-            "transition-transform duration-300 hover:rotate-180",
+          "transition-transform duration-300 hover:rotate-180",
           className
         )}
         {...props}
       >
-        {children}
+        {children ?? <X className={cn("shrink-0", iconSize)} />}
       </button>
     );
   }

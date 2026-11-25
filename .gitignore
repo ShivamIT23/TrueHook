@@ -38,6 +38,10 @@ pnpm-lock.yaml
 *.exe
 *.test
 *.out
+tmp/
+**/tmp/
+build-errors.log
+**/build-errors.log
 
 # IDE
 .vscode/

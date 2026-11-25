@@ -8,7 +8,7 @@ import ReactSelect, {
   type Props as ReactSelectProps,
 } from "react-select";
 import { Check, ChevronDown } from "lucide-react";
-import { cn } from "cn";
+import { cn } from "../../lib/utils";
 
 export interface SelectOption {
   label: string;
@@ -37,10 +37,8 @@ const CustomOption = <
     <components.Option {...props}>
       <div className="flex w-full items-center justify-between gap-2">
         <div className="flex-1 min-w-0">
-          <div className="font-semibold text-foreground text-xs leading-tight">
-            {props.data.label}
-          </div>
-          {props.data.description && (
+          {props.children}
+          {props.data.description && !props.selectProps.formatOptionLabel && (
             <div className="mt-0.5 text-[11px] text-muted-foreground truncate leading-tight">
               {props.data.description}
             </div>
@@ -61,7 +59,7 @@ const CustomDropdownIndicator = (props: any) => {
     <components.DropdownIndicator {...props}>
       <ChevronDown
         className={cn(
-          "h-3.5 w-3.5 text-muted-foreground transition-transform duration-200 ease-in-out",
+          "h-4 w-4 text-muted-foreground transition-transform duration-150 ease-in-out",
           isOpen && "rotate-180 text-foreground",
         )}
       />
@@ -88,73 +86,79 @@ export function Select<
       components={{
         Option: CustomOption,
         DropdownIndicator: CustomDropdownIndicator,
-        IndicatorSeparator: () => null,
         ...customComponents,
       }}
       styles={{
         control: (base, state) => ({
           ...base,
-          minHeight: isSm ? "32px" : "40px",
+          minHeight: isSm ? "32px" : "38px",
           height: isSm ? "32px" : "auto",
           backgroundColor: "var(--canvas, #F3EEE3)",
           borderColor: state.isFocused
-            ? "var(--primary, #D9541E)"
-            : "var(--input, rgba(17, 17, 17, 0.15))",
-          borderRadius: "0.75rem",
+            ? "var(--ring, #D9541E)"
+            : "var(--border, rgba(1, 4, 18, 0.15))",
+          borderRadius: 0,
           boxShadow: state.isFocused
-            ? "0 0 0 1px var(--primary, #D9541E)"
+            ? "0 0 0 1px var(--ring, #D9541E)"
             : "none",
-          paddingLeft: isSm ? "2px" : "6px",
+          paddingLeft: isSm ? "2px" : "4px",
           paddingRight: isSm ? "2px" : "4px",
-          fontSize: "0.75rem",
-          cursor: "pointer",
-          transition: "all 150ms ease",
+          fontSize: "0.8125rem",
+          cursor: "default",
+          transition: "border-color 150ms ease, box-shadow 150ms ease",
           "&:hover": {
             borderColor: state.isFocused
-              ? "var(--primary, #D9541E)"
-              : "rgba(17, 17, 17, 0.35)",
+              ? "var(--ring, #D9541E)"
+              : "var(--foreground, #010412)",
           },
         }),
         valueContainer: (base) => ({
           ...base,
-          padding: isSm ? "0 4px" : "2px 6px",
+          padding: isSm ? "0 4px" : "2px 8px",
         }),
         input: (base) => ({
           ...base,
           margin: 0,
           padding: 0,
-          color: "var(--foreground, #111111)",
-          fontSize: "0.75rem",
+          color: "var(--foreground, #010412)",
+          fontSize: "0.8125rem",
         }),
         singleValue: (base) => ({
           ...base,
-          color: "var(--foreground, #111111)",
+          color: "var(--foreground, #010412)",
           fontWeight: 500,
-          fontSize: "0.75rem",
+          fontSize: "0.8125rem",
         }),
         placeholder: (base) => ({
           ...base,
-          color: "var(--muted-foreground, rgba(17, 17, 17, 0.65))",
-          fontSize: "0.75rem",
+          color: "var(--muted-foreground, rgba(1, 4, 18, 0.65))",
+          fontSize: "0.8125rem",
+        }),
+        indicatorSeparator: (base) => ({
+          ...base,
+          backgroundColor: "var(--border, rgba(1, 4, 18, 0.15))",
+          marginTop: isSm ? "6px" : "8px",
+          marginBottom: isSm ? "6px" : "8px",
         }),
         menu: (base) => ({
           ...base,
           backgroundColor: "var(--popover, #F3EEE3)",
-          border: "1px solid var(--border, rgba(17, 17, 17, 0.15))",
-          borderRadius: "0.75rem",
+          border: "1px solid var(--border, rgba(1, 4, 18, 0.15))",
+          borderRadius: 0,
           boxShadow:
-            "0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1)",
+            "0 4px 11px rgba(0, 0, 0, 0.1), 0 0 0 1px rgba(0, 0, 0, 0.05)",
           overflow: "hidden",
           zIndex: 50,
-          marginTop: "4px",
-          padding: "4px",
+          marginTop: "2px",
+          marginBottom: "2px",
+          padding: 0,
         }),
         menuList: (base) => ({
           ...base,
-          padding: "2px",
-          maxHeight: "220px",
+          padding: 0,
+          maxHeight: "240px",
           scrollbarWidth: "thin",
-          scrollbarColor: "var(--border, rgba(17, 17, 17, 0.15)) transparent",
+          scrollbarColor: "var(--border, rgba(1, 4, 18, 0.15)) transparent",
           "&::-webkit-scrollbar": {
             width: "5px",
           },
@@ -162,11 +166,11 @@ export function Select<
             background: "transparent",
           },
           "&::-webkit-scrollbar-thumb": {
-            background: "var(--border, rgba(17, 17, 17, 0.15))",
-            borderRadius: "9999px",
+            background: "var(--border, rgba(1, 4, 18, 0.15))",
+            borderRadius: 0,
           },
           "&::-webkit-scrollbar-thumb:hover": {
-            background: "var(--muted-foreground, rgba(17, 17, 17, 0.65))",
+            background: "var(--muted-foreground, rgba(1, 4, 18, 0.65))",
           },
         }),
         option: (base, state) => ({
@@ -176,10 +180,10 @@ export function Select<
             : state.isFocused
               ? "var(--secondary2, #E8E2D5)"
               : "transparent",
-          color: "var(--foreground, #111111)",
-          borderRadius: "0.5rem",
-          padding: "6px 10px",
-          marginBottom: "2px",
+          color: "var(--foreground, #010412)",
+          borderRadius: 0,
+          padding: "8px 12px",
+          marginBottom: 0,
           cursor: "pointer",
           "&:active": {
             backgroundColor: "var(--secondary2, #E8E2D5)",
@@ -188,37 +192,37 @@ export function Select<
         multiValue: (base) => ({
           ...base,
           backgroundColor: "var(--secondary2, #E8E2D5)",
-          border: "1px solid var(--border, rgba(17, 17, 17, 0.15))",
-          borderRadius: "0.5rem",
+          border: "1px solid var(--border, rgba(1, 4, 18, 0.15))",
+          borderRadius: 0,
         }),
         multiValueLabel: (base) => ({
           ...base,
-          color: "var(--foreground, #111111)",
+          color: "var(--foreground, #010412)",
           fontSize: "0.75rem",
           fontWeight: 500,
           padding: "2px 6px",
         }),
         multiValueRemove: (base) => ({
           ...base,
-          color: "var(--muted-foreground, rgba(17, 17, 17, 0.65))",
-          borderRadius: "0 0.5rem 0.5rem 0",
+          color: "var(--muted-foreground, rgba(1, 4, 18, 0.65))",
+          borderRadius: 0,
           "&:hover": {
-            backgroundColor: "rgba(17, 17, 17, 0.1)",
-            color: "var(--foreground, #111111)",
+            backgroundColor: "rgba(1, 4, 18, 0.1)",
+            color: "var(--foreground, #010412)",
           },
         }),
         clearIndicator: (base) => ({
           ...base,
           padding: "2px 4px",
-          color: "var(--muted-foreground, rgba(17, 17, 17, 0.65))",
+          color: "var(--muted-foreground, rgba(1, 4, 18, 0.65))",
           cursor: "pointer",
           "&:hover": {
-            color: "var(--foreground, #111111)",
+            color: "var(--foreground, #010412)",
           },
         }),
         dropdownIndicator: (base) => ({
           ...base,
-          padding: isSm ? "2px 4px" : "4px 6px",
+          padding: isSm ? "2px 6px" : "4px 8px",
           cursor: "pointer",
         }),
         ...customStyles,

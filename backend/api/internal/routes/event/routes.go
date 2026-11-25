@@ -5,15 +5,16 @@ import (
 
 	handlers "github.com/ShivamIT23/TrueHook/backend/api/internal/handlers/event"
 	TrueHookMiddleware "github.com/ShivamIT23/TrueHook/backend/api/internal/middleware"
+	"github.com/ShivamIT23/TrueHook/backend/packages/database/core"
 )
 
-// EventRoutes registers event HTTP endpoints with authentication middleware.
-func EventRoutes(mux *http.ServeMux, handler *handlers.Handler, jwtSecret string) {
+// EventRoutes registers event HTTP endpoints with dual authentication middleware.
+func EventRoutes(mux *http.ServeMux, handler *handlers.Handler, jwtSecret string, repo *core.Queries) {
 	if handler == nil {
 		return
 	}
 
-	auth := TrueHookMiddleware.RequireAuth(jwtSecret)
+	auth := TrueHookMiddleware.RequireAuthOrAPIKey(jwtSecret, repo)
 
 	// Standard versioned routes
 	mux.Handle("POST /api/v1/application/{application_id}/events", auth(http.HandlerFunc(handler.PublishEventHandler)))

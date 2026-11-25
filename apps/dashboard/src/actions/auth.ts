@@ -1,6 +1,3 @@
-"use server";
-
-import { redirect } from "next/navigation";
 import { clearAuthSession, setAuthSession } from "../lib/session";
 import type {
   AuthActionErrors,
@@ -9,10 +6,10 @@ import type {
   BackendResponse,
 } from "../lib/types";
 
-const BACKEND_URL =
-  process.env.NEXT_BACKEND_URL ||
-  process.env.BACKEND_API_URL ||
-  "http://localhost:5000";
+const redirect = (p: string) => {
+  if (typeof window !== "undefined") window.location.href = p;
+};
+const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || "";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -85,8 +82,8 @@ export async function signInAction(
         code === "INVALID_CREDENTIALS"
           ? "Invalid email or password."
           : body.error?.message ||
-            body.message ||
-            "Authentication failed. Please verify your credentials.";
+          body.message ||
+          "Authentication failed. Please verify your credentials.";
 
       return {
         success: false,
@@ -234,7 +231,7 @@ export async function signUpAction(
   }
 
   if (shouldRedirect) {
-    redirect("/");
+    redirect("/?switch=true");
   }
 
   return { success: true };

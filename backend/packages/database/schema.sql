@@ -78,6 +78,7 @@ CREATE TABLE IF NOT EXISTS events (
     application_id UUID NOT NULL REFERENCES applications(id) ON DELETE CASCADE,
     event_type_id UUID NOT NULL REFERENCES event_types(id),
     payload JSONB NOT NULL,
+    idempotency_key VARCHAR(255),
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
@@ -130,6 +131,7 @@ CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);
 CREATE INDEX IF NOT EXISTS idx_applications_user_id ON applications(user_id);
 CREATE INDEX IF NOT EXISTS idx_endpoints_application_id ON endpoints(application_id);
 CREATE INDEX IF NOT EXISTS idx_events_application_id ON events(application_id);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_events_app_idempotency ON events(application_id, idempotency_key) WHERE idempotency_key IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_deliveries_event_id ON deliveries(event_id);
 CREATE INDEX IF NOT EXISTS idx_deliveries_endpoint_id ON deliveries(endpoint_id);
 CREATE INDEX IF NOT EXISTS idx_deliveries_status_next_attempt ON deliveries(status, next_attempt_at);

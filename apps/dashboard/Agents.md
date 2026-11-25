@@ -25,52 +25,51 @@ The customer-facing authenticated portal for developers and teams using TrueHook
 
 ---
 
-## 3. Directory Layout & Active Components
+## 3. State Management & Form Standards (MANDATORY)
 
-```
-apps/dashboard/src/
-├── app/                      # Next.js App Router (thin route shells)
-│   ├── layout.tsx            # Global dashboard layout & providers
-│   ├── page.tsx              # Overview/home route shell
-│   ├── signin/page.tsx        # Customer signin route shell
-│   ├── signup/page.tsx     # Customer registration route shell
-│   └── not-found.tsx         # Custom 404 route shell
-│
-├── components/               # Active local component adapters
-│   ├── background/
-│   │   └── BackgroundSVG.tsx # Subtle dark wave backdrop for auth
-│   └── ui/                   # Used UI adapters re-exported from @truehook/ui
-│       ├── button.tsx
-│       ├── card.tsx
-│       ├── input.tsx
-│       ├── label.tsx
-│       ├── not-found.tsx
-│       └── separator.tsx
-│
-└── modules/                  # Customer feature domains
-    └── auth/                 # Authentication module
-        ├── AuthFooter.tsx
-        ├── LoginForm.tsx
-        ├── RegisterForm.tsx
-        ├── SocialButtons.tsx
-        └── TrueHookLogo.tsx
-```
-
-> **Important**: Do not add unused component wrappers to `src/components/ui/`. Only add adapters from `@truehook/ui` when they are actively imported and used by a dashboard module or page.
+- **Server Data & API Calls**: **TanStack Query** (`@tanstack/react-query`) is the exclusive source of truth for remote server data (endpoints, deliveries, attempts, events, stats). Never copy API responses into client stores.
+- **Form Management & Input Validation**: **TanStack Form** (`@tanstack/react-form`) + **Zod** (`zod`) for all forms (endpoint registration, event publishing, secret rotation, settings). Validate schema with Zod, bind fields via TanStack Form, and execute mutations through TanStack Query.
+- **Table Filters, Search, & Tabs**: **React Router** (`react-router-dom` `useSearchParams`). Every table filter, search bar, active tab, and pagination index must reflect in the URL for bookmarking and team link sharing.
+- **Global UI State**: **Zustand** (`zustand`). Use lightweight stores (`src/lib/store/`) for global ephemeral state: slide-over drawers, global modal triggers, active selected entities across views, sidebar collapse, and sound effect preferences.
 
 ---
 
-## 4. Design & Delivery Presentation Rules
+## 4. Directory Layout & Architecture (`react-system-architecture`)
 
-- **Theme Modes (White/Light Default, Dark Auth Only)**:
-  - **White/Light Mode by Default**: The dashboard portal (`/`, endpoints, events, deliveries, metrics, settings) uses **white/light mode for everything**, just like `apps/web`.
-    - Canvas: Clean white (`#ffffff` / `bg-white`).
-    - Text: High-contrast obsidian (`#141412`) for primary typography, `#70706a` for muted labels.
-    - Surfaces & Cards: `#ffffff` background with crisp light borders (`#e5e5dc`).
-    - Accents: Nautical blue (`#124060`) for primary buttons/CTAs, warm brass (`#c39f59`) for pending/warning states, coral red (`#ea5c47`) for errors/destructive actions.
-  - **Dark Mode Scoped Exception**: **ONLY `/signin` and `/signup`** routes use black/dark mode (`.dark` class, `bg-[#141412]` canvas, `BackgroundSVG`, `#f2f2e8` text, translucent `#181816`/90 cards).
-- **Strict 5-Color System**:
-  - Major Scheme (85–90%): White (`#ffffff`) / Obsidian (`#141412`) and Parchment (`#f2f2e8` in dark auth).
-  - Subtle Accents (10–15% max): Nautical Blue (`#124060`), Coral Red (`#ea5c47`), Warm Brass (`#c39f59`).
+```
+apps/dashboard/src/
+├── app/
+│   ├── providers/            # AuthProvider, ApplicationContext
+│   └── router/               # Central router setup
+│       ├── routes.tsx        # Route definitions & guards (ProtectedRoute, PublicRoute)
+│       ├── shared/           # Components matching 75-100% between 2-3 routes (e.g. Auth/AuthFooter, Dialogs/DeleteConfirmDialog)
+│       └── routes/           # Co-located feature routes
+│           └── <RouteName>/  # (Dashboard, Endpoints, Events, Deliveries, Settings, etc.)
+│               ├── index.tsx # Thin orchestrator
+│               ├── components/ # Route-scoped presentation & forms
+│               └── hooks/    # Route-specific TanStack Query hooks & mutations
+├── components/
+│   ├── ui/                   # Reusable atomic UI primitives
+│   ├── common/               # Shared widgets matching 75-100% across >3 routes (e.g., TrueHookLogo, PageHeader, TableSearchBar)
+│   ├── layout/               # Shell components (Header, Sidebar, Shell)
+│   └── providers/            # QueryProvider
+├── lib/                      # API client, session management, utility helpers
+│   └── store/                # Zustand stores (UI, drawer, modal state)
+└── types/                    # Shared domain TypeScript contracts
+```
+
+### Component Sharing Rules (75–100% Similarity Rule)
+
+- **2–3 Routes**: If components match 75%–100% between two or three router folders, place them in `src/app/router/shared/<Domain>/`.
+- **>3 Routes**: If components match 75%–100% across more than three router folders, place them in `src/components/common/`.
+
+---
+
+## 5. Design & Delivery Presentation Rules
+
+- **Theme Modes (Cream/Light Mode Default, Dark Auth Only)**:
+  - **Light Mode Default**: Customer workspace uses `#F3EEE3` surfaces and `#111111` typography.
+  - **Dark Auth Only**: Customer `/signin` and `/signup` routes use `.dark`, `bg-[#111111]`, and dark cards.
+- **Strict 5-Color System**: Major scheme (`#F3EEE3`, `#111111`) with `#D9541E` terracotta accent.
 - **Delivery Truthfulness**: Webhook delivery is at-least-once. Clearly show attempt counts, timestamps in UTC, and distinguish between a failed attempt and a permanently failed delivery.
-- **Documentation**: Update `docs/frontend/pages.md` and `docs/frontend/components.md` on every change.
+- **Documentation**: Update `docs/frontend/` on every change.

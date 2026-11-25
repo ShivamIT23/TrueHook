@@ -1,7 +1,3 @@
-"use server";
-
-import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import {
   clearSelectedAppSession,
   getAuthToken,
@@ -11,12 +7,14 @@ import {
 import type {
   Application,
   CreateApplicationState,
-} from "@/modules/applications/types";
+  UpdateApplicationState,
+} from "@/types";
 
-const BACKEND_URL =
-  process.env.NEXT_BACKEND_URL ||
-  process.env.BACKEND_API_URL ||
-  "http://localhost:5000";
+const revalidatePath = (_path: string) => {};
+const redirect = (path: string) => {
+  if (typeof window !== "undefined") window.location.href = path;
+};
+const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || "";
 
 interface BackendResponse<T = unknown> {
   status: boolean;
@@ -288,6 +286,116 @@ export async function deleteApplicationAction(
     return {
       success: false,
       message: "Unable to connect to application service. Please try again.",
+    };
+  }
+}
+
+/**
+ * BFF Server Action to update an existing application.
+ */
+export async function updateApplicationAction(
+  applicationId: string,
+  _prevState: UpdateApplicationState,
+  formData: FormData,
+): Promise<UpdateApplicationState> {
+  const token = await getAuthToken();
+  if (!token) {
+    return {
+      success: false,
+      message: "Authentication required.",
+      errors: {
+        _form: ["You must be signed in to update an application."],
+      },
+    };
+  }
+
+  const name = (formData.get("name") as string)?.trim() ?? "";
+  const description = (formData.get("description") as string)?.trim() ?? "";
+  const logo_url = (formData.get("logo_url") as string)?.trim() || "";
+
+  const errors: UpdateApplicationState["errors"] = {};
+
+  if (!name) {
+    errors.name = ["Application name is required."];
+  } else if (name.length < 2) {
+    errors.name = ["Application name must be at least 2 characters."];
+  }
+
+  if (logo_url && !logo_url.startsWith("http://") && !logo_url.startsWith("https://")) {
+    errors.logo_url = ["Logo URL must start with http:// or https://"];
+  }
+
+  if (Object.keys(errors).length > 0) {
+    return {
+      success: false,
+      errors,
+    };
+  }
+
+  try {
+    let res = await fetch(`${BACKEND_URL}/api/v1/application/${applicationId}`, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        id: applicationId,
+        name,
+        description,
+        logo_url: logo_url || undefined,
+      }),
+      cache: "no-store",
+    });
+
+    if (res.status === 404) {
+      res = await fetch(`${BACKEND_URL}/application/${applicationId}`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          id: applicationId,
+          name,
+          description,
+          logo_url: logo_url || undefined,
+        }),
+        cache: "no-store",
+      });
+    }
+
+    const body = (await res.json()) as BackendResponse<Application>;
+
+    if (!res.ok || !body.status || !body.data) {
+      return {
+        success: false,
+        message: body.error?.message || body.message || "Failed to update application.",
+        errors: {
+          _form: [body.error?.message || body.message || "Failed to update application."],
+        },
+      };
+    }
+
+    // Update active session if updating currently selected application
+    const activeApp = await getSelectedAppSession();
+    if (activeApp && activeApp.id === applicationId) {
+      await setSelectedAppSession(body.data);
+    }
+
+    revalidatePath("/");
+    return {
+      success: true,
+      message: "Application updated successfully.",
+      application: body.data,
+    };
+  } catch (_error) {
+    return {
+      success: false,
+      message: "Unable to connect to application service. Please try again.",
+      errors: {
+        _form: ["Unable to connect to application service. Please try again."],
+      },
     };
   }
 }

@@ -261,3 +261,31 @@ func (h *Handler) RemoveEndpointEventTypeHandler(w http.ResponseWriter, r *http.
 
 	response.Success(w, http.StatusOK, "Endpoint unsubscribed from event type successfully", nil)
 }
+
+// RotateSecretHandler generates a new signing secret for an endpoint.
+// POST /api/v1/application/{application_id}/endpoint/{endpoint_id}/rotate-secret
+func (h *Handler) RotateSecretHandler(w http.ResponseWriter, r *http.Request) {
+	applicationId := r.PathValue("application_id")
+	endpointId := r.PathValue("endpoint_id")
+	if applicationId == "" || endpointId == "" {
+		response.Fail(w, http.StatusBadRequest, "application_id and endpoint_id are required", nil, "INVALID_REQUEST")
+		return
+	}
+
+	endpointResp, err := h.service.RotateSecret(r.Context(), applicationId, endpointId)
+	if err != nil {
+		switch {
+		case errors.Is(err, endpointTypes.ErrNotAuthorized):
+			response.Fail(w, http.StatusUnauthorized, "Not authorized", nil, "UNAUTHORIZED")
+		case errors.Is(err, endpointTypes.ErrEndpointNotFound):
+			response.Fail(w, http.StatusNotFound, "Endpoint not found", nil, "ENDPOINT_NOT_FOUND")
+		case errors.Is(err, endpointTypes.ErrInvalidId):
+			response.Fail(w, http.StatusBadRequest, "Invalid ID format", nil, "INVALID_ID")
+		default:
+			response.Fail(w, http.StatusInternalServerError, err.Error(), nil, "INTERNAL_ERROR")
+		}
+		return
+	}
+
+	response.Success(w, http.StatusOK, "Endpoint secret rotated successfully", endpointResp)
+}

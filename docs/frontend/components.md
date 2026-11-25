@@ -15,24 +15,42 @@ To ensure maintainability, testability, and clarity, components are strictly org
   - ZERO business logic or API calls.
   - Controlled purely through explicitly typed props.
   - Fully accessible (standard HTML elements, keyboard navigation, focus indicators).
-  - Adhere strictly to the 5-color palette (#141412, #f2f2e8, #124060, #ea5c47, #c39f59).
+  - Adhere strictly to the design token color system (`globals.css` `:root`).
+  - **Button Hover Color Inversion**: Buttons must switch text `color` and `background-color` on `:hover` unless an explicit new style/class overrides it. Do not add, expand, or brighten borders on hover.
+  - **Button Hover Scale**: Buttons must scale **0.02 times larger** (`scale(1.02)` / `hover:scale-[1.02]`) on hover with smooth transitions (`transition-all duration-150`).
+  - **Close / "X" Button Standard**: All close and dismiss buttons must be imported from `@truehook/ui/components/ui/x-button` (`XButton`).
+  - **Select Standard**: All select menus must be imported from `@truehook/ui/components/ui/select` (`Select`) or `native-select`.
 
-### Tier 2: Domain Feature Modules (`apps/web/src/modules/<feature>/`)
-- **Scope**: Feature-specific components, custom hooks, types, and client API routines.
-- **Examples**:
-  - `modules/endpoints/`: EndpointList, EndpointForm, EndpointHealthBadge.
-  - `modules/events/`: EventStream, EventDetailViewer, PayloadViewer.
-  - `modules/deliveries/`: DeliveryTable, AttemptTimeline, ReplayTrigger.
+### Tier 2A: Domain Feature Modules (`apps/web/src/modules/<feature>/`)
+- **Scope (Next.js Apps)**: Feature-specific components, custom hooks, types, and client API routines for `apps/web`.
 - **Rules**:
   - Self-contained. Module internals are not imported by unrelated feature modules.
   - Handles the 4 core states: Loading, Empty, Error, and Success.
 
-### Tier 3: Route Shells (`apps/web/src/app/**/page.tsx`)
-- **Scope**: Next.js App Router entry points.
-- **Rules**:
-  - Thin orchestrators (<80 lines of code).
-  - Assembles domain modules and shared layout components.
-  - Avoid dense JSX or complex inline logic.
+### Tier 2B: Route Co-located Components (`src/app/router/routes/<Route>/components/`)
+- **Scope (React SPAs - `apps/dashboard`, `apps/admin`)**:
+  - All presentation components for a route live co-located in `src/app/router/routes/<Route>/components/`.
+  - Route-specific hooks live in `src/app/router/routes/<Route>/hooks/`.
+  - The route entry file `src/app/router/routes/<Route>/index.tsx` orchestrates its local components.
+  - No `src/modules/` directory is used in React SPAs.
+
+### Tier 2C: Shared & Common Component Hierarchy (75–100% Similarity Rule)
+- **Route-Level Shared (`src/app/router/shared/<Domain>/`)**:
+  - When components match **75%–100% across 2 to 3 router folders**, extract them into `src/app/router/shared/<Domain>/`.
+  - Examples:
+    - `src/app/router/shared/Auth/AuthFooter.tsx` (Shared between `SignIn` and `SignUp`)
+    - `src/app/router/shared/Auth/AuthRouteShell.tsx` (Shared between `SignIn` and `SignUp`)
+    - `src/app/router/shared/Dialogs/DeleteConfirmDialog.tsx` (Shared between `Endpoints`, `EventTypes`, and `SelectApplication`)
+- **App-Level Common (`src/components/common/`)**:
+  - When components match **75%–100% across more than 3 router folders (> 3)**, extract them into `src/components/common/`.
+  - Examples:
+    - `src/components/common/PageHeader.tsx` (Shared across `Endpoints`, `EventTypes`, `Events`, `Deliveries`)
+    - `src/components/common/TableSearchBar.tsx` (Shared across `Endpoints`, `EventTypes`, `Events`, `Deliveries`)
+    - `src/components/common/TrueHookLogo.tsx` (Shared across all auth and brand touchpoints)
+
+### Tier 3: Route Shells
+- **Next.js (`apps/web`)**: App Router entry points in `src/app/**/page.tsx` (<80 lines).
+- **React SPAs (`apps/dashboard`, `apps/admin`)**: React Router route components in `src/app/router/routes/<Route>/index.tsx` (<80 lines).
 
 ---
 
@@ -54,6 +72,72 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
 
 When creating or modifying components, register them below:
 
+### `EditApplicationModal` (Application Settings Update Modal)
+- **Path**: `apps/dashboard/src/app/router/routes/SelectApplication/components/EditApplicationModal.tsx`
+- **Layer**: Tier 2B Route Co-located Component (`SelectApplication`)
+- **Description**: Modal dialog for editing existing application attributes (name, description, logo URL). Displays pre-populated inputs, field validation errors, a standardized top-right `XButton`, and a save changes button with loading spinner (`Loader2`) and hover color inversion.
+- **Props**:
+  - `isOpen: boolean`: Modal visibility state.
+  - `application: Application | null`: The application being edited.
+  - `onClose: () => void`: Close callback.
+  - `onSuccess: (app: Application) => void`: Callback with updated application on success.
+
+### `DeleteConfirmDialog` (Shared Route-Level Modal)
+- **Path**: `apps/dashboard/src/app/router/shared/Dialogs/DeleteConfirmDialog.tsx`
+- **Layer**: Tier 2C Route-Level Shared Component (Shared across 2–3 routes: `Endpoints`, `EventTypes`, `SelectApplication`)
+- **Description**: Standardized destructive confirmation modal dialog. Renders a dimmed backdrop, alert warning icon, item title, explanatory text, optional custom details box, permanent warning banner, error alert, cancel button, and destructive delete button with an animated loader when pending.
+- **Props**:
+  - `isOpen: boolean`: Dialog visibility state.
+  - `title: string`: Main confirmation heading.
+  - `description: string`: Detailed explanation of the impending deletion.
+  - `details?: ReactNode`: Optional callout block (e.g. endpoint URL, cascading delete warnings).
+  - `warningText?: string`: Warning message (defaults to "This action is permanent and cannot be undone.").
+  - `errorMessage?: string | null`: Server or mutation error banner.
+  - `isPending: boolean`: Loading state disabling triggers and animating `Loader2`.
+  - `onClose: () => void`: Dialog dismiss callback.
+  - `onConfirm: () => void`: Delete action trigger callback.
+  - `confirmLabel?: string`: Action button text (defaults to "Delete Permanently").
+  - `cancelLabel?: string`: Cancel button text (defaults to "Cancel").
+
+### `AuthRouteShell` (Shared Route-Level Auth Shell)
+- **Path**: `apps/dashboard/src/app/router/shared/Auth/AuthRouteShell.tsx`
+- **Layer**: Tier 2C Route-Level Shared Component (Shared across 2 routes: `SignIn`, `SignUp`)
+- **Description**: Outer page container for customer authentication routes. Enforces the `.dark` class mode on `document.documentElement`, cleans up on unmount, and renders the obsidian `#010412` canvas with embedded `BackgroundSVG`.
+- **Props**:
+  - `children: ReactNode`: Form card to render within the centered auth view.
+
+### `PageHeader` (App-Level Common Header)
+- **Path**: `apps/dashboard/src/components/common/PageHeader.tsx`
+- **Layer**: Tier 2C App-Level Common Component (Shared across >3 routes: `Endpoints`, `EventTypes`, `Events`, `Deliveries`)
+- **Description**: Universal developer dashboard page header. Displays an uppercase category badge with icon, `Heading as="h1"`, active application pill badge with `Layers` icon, description paragraph, and action buttons slot.
+- **Props**:
+  - `icon?: ElementType`: Lucide category icon.
+  - `category: string`: Uppercase category label (e.g. "Delivery Destinations").
+  - `title: string`: Page heading text.
+  - `description: string`: Explanatory subtitle paragraph.
+  - `application?: Application | null`: Active application model for name badge.
+  - `actions?: ReactNode`: Right-aligned action buttons (Refresh, Create, Publish, etc.).
+
+### `TableSearchBar` (App-Level Common Search & Filter Toolbar)
+- **Path**: `apps/dashboard/src/components/common/TableSearchBar.tsx`
+- **Layer**: Tier 2C App-Level Common Component (Shared across >3 routes: `Endpoints`, `EventTypes`, `Events`, `Deliveries`)
+- **Description**: Standardized table toolbar featuring a search input with magnifying glass icon, instant clear `XButton`, optional custom filter controls (`extraFilters`), and a "Showing X of Y items" counter.
+- **Props**:
+  - `value: string`: Current search input string.
+  - `onChange: (value: string) => void`: Change callback.
+  - `placeholder?: string`: Input placeholder text.
+  - `totalCount?: number`: Total unfiltered item count.
+  - `filteredCount?: number`: Filtered item count.
+  - `countLabel?: string`: Counter label (e.g. "registered", "events", "deliveries").
+  - `extraFilters?: ReactNode`: Additional slot for dropdown filters or segment tabs.
+
+### `AuthFooter` (Shared Route-Level Auth Footer)
+- **Path**: `apps/dashboard/src/app/router/shared/Auth/AuthFooter.tsx`
+- **Layer**: Tier 2C Route-Level Shared Component (Shared across 2 routes: `SignIn`, `SignUp`)
+- **Description**: Subtle authentication disclaimer footer linking to Terms of Service and Privacy Policies.
+- **Props**:
+  - `actionText: string`: Action description verb phrase (e.g. "Signing In" or "Signing Up").
+
 ### `Header` (Public Web Navigation Header)
 - **Path**: `apps/web/src/components/layout/Header.tsx`, re-exported via `apps/web/src/components/layout/index.ts`
 - **Layer**: Shared Cross-Page Layout Component
@@ -71,13 +155,13 @@ When creating or modifying components, register them below:
   - `signInHref?: string`: URL for sign-in action (defaults to `http://localhost:3001/signin`).
   - `signUpHref?: string`: URL for primary CTA (defaults to `http://localhost:3001/signup`).
 
-### `ThemeToggle` (Theme Switcher Primitive & Provider)
-- **Path**: `packages/ui/src/components/ui/theme-toggle.tsx`, adapters at `apps/web/src/components/ui/theme-toggle.tsx` and `apps/dashboard/src/components/ui/theme-toggle.tsx`
+### `ThemeToggle` (Theme Switcher Primitive, Provider & Ink Bleed Transition)
+- **Path**: `packages/ui/src/components/ui/theme-toggle.tsx`, adapters at `apps/web/src/components/ui/theme-toggle.tsx`, `apps/dashboard/src/components/ui/theme-toggle.tsx`, and `apps/admin/src/components/ui/theme-toggle.tsx`
 - **Layer**: Tier 1 UI Primitive & Global Provider
-- **Description**: Robust theme toggle component and context provider supporting instant switching between light (Cream `#F3EEE3`) and dark (Obsidian `#111111`) modes. Features zero-flash inline script (`ThemeScript`), persistent storage in `localStorage` (`truehook_theme`) and `document.cookie`, cross-tab synchronization via `storage` events, smooth animated Sun/Moon icon states, and accessible ARIA attributes.
+- **Description**: Robust theme toggle component and context provider supporting instant switching between light (Cream `#F3EEE3`) and dark (Obsidian `#010412`) modes with an authentic, organic **Ink Bleed** transition effect matching Demure / Endeavour styling. Utilizes the native browser View Transitions API (`document.startViewTransition`) paired with an alpha-channel 25-frame liquid ink sprite mask (`/ink.png`, `16000x360px`). The incoming theme (`::view-transition-new(root)`) animates with `mask-image: url('/ink.png')` across frames via CSS `steps(24)` at 60fps over 850ms, revealing fluid fractal ink tendrils, plumes, and feathered bleeding edges across the entire viewport. Features zero-flash inline script (`ThemeScript`), preloading (`<link rel="preload" href="/ink.png" />` and in-memory `new Image()`), persistent storage in `localStorage` (`truehook_theme`) and `document.cookie`, cross-tab synchronization via `storage` events, smooth animated Sun/Moon icon states, and accessible ARIA attributes with graceful instant fallback for reduced motion preferences (`prefers-reduced-motion`) and unsupported browsers.
 - **Exported Symbols**:
   - `ThemeToggle`: Interactive button with Sun/Moon icons, optional label (`showLabel`), and `data-sound="click"` feedback.
-  - `ThemeProvider`: Context provider maintaining theme state and synchronization across the application.
+  - `ThemeProvider`: Context provider maintaining theme state, automatically pre-caching the `/ink.png` sprite, and coordinating View Transitions across the application.
   - `ThemeScript`: Non-blocking `<head>` inline script preventing FOUT (flash of unstyled theme).
   - `useTheme`: React hook exposing `{ theme, setTheme, toggleTheme, mounted }`.
 - **Color & Styling**:
@@ -87,28 +171,37 @@ When creating or modifying components, register them below:
 ### `Sidebar` (Dashboard Navigation Sidebar)
 - **Path**: `apps/dashboard/src/components/layout/Sidebar.tsx`
 - **Layer**: Shared Cross-Page Layout Component
-- **Description**: Collapsible and responsive navigation sidebar for the authenticated customer dashboard with dedicated light and dark mode palette styling:
-  - **Light Mode**: `#F3EEE3` cream surface (`bg-[#F3EEE3]`), `#111111` dark typography (`text-[#111111]`), subtle borders (`border-r border-[#111111]/15`), hover feedback (`hover:bg-[#111111]/10`), and `logo1.png` (or `small-logo-black.png` when collapsed).
-  - **Dark Mode**: `#111111` obsidian surface (`dark:bg-[#111111]`), `#F3EEE3` cream typography (`dark:text-[#F3EEE3]`), borders (`dark:border-[#F3EEE3]/15`), hover feedback (`dark:hover:bg-[#F3EEE3]/10`), and transparent white mark + typography (or `small-logo-white.png` when collapsed).
-  - **Navigation Links**: Active link uses brand terracotta (`bg-primary text-primary-foreground font-semibold shadow-xs`), with inactive links styled responsively in `text-[#111111]/70 dark:text-[#F3EEE3]/70`.
+- **Description**: Collapsible and responsive navigation sidebar for the authenticated customer dashboard, permanently styled in TrueHook's obsidian dark mode aesthetic regardless of light/dark system mode:
+  - **Surface & Aesthetics**: `#010412` obsidian surface (`bg-[#010412]`), `#F3EEE3` cream typography (`text-[#F3EEE3]`), subtle borders (`border-[#F3EEE3]/15`), and white mark branding (`/logo_dark.png` or `/small-logo-white.png` when collapsed).
+  - **Collapse / Uncollapse Controls**:
+    - **Expanded Mode**: Displays `TrueHookLogo` on the left and a dedicated collapse button with `ChevronLeft` on the right (`border border-[#F3EEE3]/20 bg-[#010412] text-[#F3EEE3]`). On hover, smoothly switches background to `#F3EEE3` and icon color to `#010412` with subtle scale-up feedback.
+    - **Collapsed Mode**: Replaces the arrow with a centered button containing `small-logo-white.png`. Clicking the logo uncollapses (expands) the sidebar, styled with an obsidian card background (`bg-[#010412]`), subtle border, terracotta focus/hover border (`hover:border-primary`), and crisp scale-up animation without distorting the white logo.
+  - **Independent Scroll Container**: Pinned header (`shrink-0`) and bottom version footer (`shrink-0`) with independent vertical scrollbar (`.sidebar-scrollbar`) dedicated strictly to the middle navigation section (`flex-1 min-h-0 overflow-y-auto`). Overflow in nav items does not scroll the sidebar header or version badge, nor does it affect main viewport scrolling.
+  - **Navigation Links**: Active link uses brand terracotta (`bg-primary text-primary-foreground font-semibold shadow-xs hover:bg-[#F3EEE3] hover:text-[#010412]`), with inactive links styled in `text-[#F3EEE3]/80 hover:bg-[#F3EEE3] hover:text-[#010412] hover:scale-105 active:scale-[0.98]`.
+  - **Version Badge**: Pinned at the bottom, styled with `#181818` card surface, `border-[#F3EEE3]/15`, and `text-[#F3EEE3]/60`.
 
 
 ### `Select` (Dashboard Adapter & Base Primitive)
 - **Path**: `apps/dashboard/src/components/ui/select.tsx`, primitive at `packages/ui/src/components/ui/select.tsx`
 - **Layer**: Tier 1 UI Primitive
-- **Description**: Robust searchable select component powered by `react-select`, custom-styled for TrueHook's strict 3-color palette. Supports live search filtering, single-select and multi-select modes, customizable option descriptions, right-aligned checkmark indicators on active items, rotating chevron indicator (`rotate-180` on open with smooth 200ms transition), and compact (`sm`) mode.
+- **Description**: Robust searchable select component powered by `react-select`, custom-styled for TrueHook's strict 3-color palette with a classic `react-select` aesthetic (`borderRadius: 0` sharp edges, seamless continuous option list rows, subtle indicator separator). Supports live search filtering, single-select and multi-select modes, customizable option descriptions and rich labels via `formatOptionLabel` (`{children}` preserved), right-aligned checkmark indicators on active items, rotating chevron indicator (`rotate-180` on open with smooth 150ms transition), and compact (`sm`) mode.
 - **Color Usage**:
-  - Control Box: `bg-canvas` (`#F3EEE3`), `border-input` (`#11111126`), rounded-xl (`0.75rem`), with terracotta focus ring (`#D9541E`).
-  - Menu Dropdown: `bg-popover` (`#F3EEE3`), `border-border`, shadow-xl, rounded-xl with thin scrollbar.
-  - Option Rows: `hover:bg-secondary2` / `focus:bg-secondary2` (`#E8E2D5`), `text-foreground` (`#111111`), with `Check` icon in `text-primary` (`#D9541E`) when selected.
-  - Tag Pills (Multi-Select): `bg-secondary2` (`#E8E2D5`), `text-foreground`, `border-border`.
+  - Control Box: `bg-canvas` (`#F3EEE3`), `border-border` (`rgba(1, 4, 18, 0.15)`), `borderRadius: 0`, `hover:border-foreground` (`#010412`), with terracotta focus ring (`#D9541E`).
+  - Menu Dropdown: `bg-popover` (`#F3EEE3`), `border-border`, `borderRadius: 0`, `marginTop: 2px`, with thin custom scrollbar.
+  - Option Rows: `borderRadius: 0`, seamless padding (`8px 12px`), `hover:bg-secondary2` / `focus:bg-secondary2` (`#E8E2D5`), `text-foreground` (`#010412`), with `Check` icon in `text-primary` (`#D9541E`) when selected.
+  - Tag Pills (Multi-Select): `bg-secondary2` (`#E8E2D5`), `text-foreground`, `border-border`, `borderRadius: 0`.
 - **Props**: Accepts standard `react-select` props (`options`, `value`, `onChange`, `isSearchable`, `isClearable`, `isMulti`, etc.) plus `size?: "sm" | "default"`.
 
-### `Button` (Dashboard Adapter)
-- **Path**: `apps/dashboard/src/components/ui/button.tsx`
+### `Button` (Dashboard & Shared Primitive)
+- **Path**: `packages/ui/src/components/ui/button.tsx`, re-exported via `apps/dashboard/src/components/ui/button.tsx` and `apps/admin/src/components/ui/button.tsx`
 - **Layer**: Tier 1 UI Primitive
-- **Description**: Application-level adapter wrapping `@truehook/ui/components/ui/button`. Configured with `variant = "secondary"` as default, mapping `default` to `secondary` so dashboard action buttons automatically adopt the brand terracotta theme (`#D9541E`).
-- **Color & Interaction Usage**: Primary/secondary action buttons use `#D9541E` (`bg-secondary`, `bg-primary`) with an unmistakable deep burnt terracotta hover state (`#B83D0E`), physical elevation (`translateY(-1.5px)`), and a terracotta drop shadow (`0 4px 14px rgba(217, 84, 30, 0.35)`). Outline/ghost variants utilize `#E8E2D5` on hover. Pressed state provides tactile compression (`active:scale-[0.98]`).
+- **Description**: Central interactive button primitive conforming to TrueHook's strict interaction rules. Features `rounded-none` base radius, `hover:scale-105` micro-scale, `active:scale-[0.98]` tactile press feedback, and color styling across all variants (`default`, `secondary`, `outline`, `ghost`, `destructive`, `link`).
+
+### `Button2` (Scale-Down Variant Primitive)
+- **Path**: `packages/ui/src/components/ui/button2.tsx`, re-exported via `apps/*/src/components/ui/button2.tsx` and `button.tsx`
+- **Layer**: Tier 1 UI Primitive
+- **Description**: Interactive button variant sharing the exact same variants, sizes, colors, and accessibility tokens as `Button`, but featuring a smooth **scale-down effect on hover** (`hover:scale-95` / `hover:scale-[0.95]`) and `active:scale-[0.92]` tactile compression instead of scaling up. Useful for subtle interactive states, compact action lists, or alternative tactile visual feedback.
+- **Props**: Identical to `Button` (`variant`, `size`, `className`, etc.).
 
 ### `XButton` (Dynamic Color & Rotation Button)
 - **Path**: `packages/ui/src/components/ui/x-button.tsx`, adapter at `apps/dashboard/src/components/ui/x-button.tsx`
@@ -148,17 +241,76 @@ When creating or modifying components, register them below:
     </XButton>
     ```
 
+### `CustomTabButton` & `CustomTabButtons`
+- **Path**: `packages/ui/src/components/ui/custom-tab-buttons.tsx`, adapters in `apps/*/src/components/ui/custom-tab-buttons.tsx`
+- **Layer**: Tier 1 UI Primitive
+- **Description**: Reusable polymorphic tab and navigation button component with the visual style and interaction effects of the dashboard sidebar. Supports active terracotta highlights (`bg-primary text-primary-foreground font-semibold shadow-xs`), subtle chevron indicators, smooth hover transitions (`transition-all duration-150`), hover micro-scaling (`hover:scale-[1.02] active:scale-[0.98]`), and responsive collapsed state handling (`isCollapsed`).
+- **Props Interface (`CustomTabButtonProps`)**:
+  - `as?: React.ElementType`: Polymorphic component (`Link` from `react-router-dom`, `next/link`, `button`, etc.).
+  - `isActive?: boolean`: Whether the tab or nav link is currently active.
+  - `isCollapsed?: boolean`: Whether the container/sidebar is in icon-only collapsed mode.
+  - `icon?: React.ComponentType<{ size?: number; className?: string }> | React.ReactNode`: Leading icon.
+  - `label?: React.ReactNode`: Button label text or element.
+  - `badge?: React.ReactNode`: Optional trailing badge (e.g., notification count).
+  - `showChevron?: boolean`: Whether to show the right-aligned chevron arrow on active state (default `true`).
+  - `to?: string`: Target URL for React Router links.
+  - `href?: string`: Target URL for anchors/Next.js links.
+  - Extends standard `React.ButtonHTMLAttributes<HTMLElement>`.
+
+### `Card`, `CardHeader`, `CardTitle`, `CardDescription`, `CardContent`, `CardFooter`
+- **Path**: `packages/ui/src/components/ui/card.tsx`, adapters in `apps/*/src/components/ui/card.tsx`
+- **Layer**: Tier 1 UI Primitive
+- **Description**: Structured container and showcase component designed to display telemetry metrics, entity summaries, data tables, and quick-action guides with consistent padding, subtle elevation shadow, theme reactivity, and smooth hover depth transitions (`hover:shadow-[0_5px_15px_rgba(0,0,0,0.1)] transition-all duration-300`).
+- **Standard Metric Pattern**:
+  ```tsx
+  <Card className="border border-border bg-canvas p-5 shadow-xs">
+    <CardHeader className="flex flex-row items-center justify-between p-0">
+      <span className="text-xs font-medium text-muted-foreground">{metricTitle}</span>
+      <Icon className="h-4 w-4 text-muted-foreground" />
+    </CardHeader>
+    <CardContent className="mt-3 p-0">
+      <div className="text-2xl font-bold text-foreground">{metricValue}</div>
+      <SubPara size="xs" className="mt-1">{metricSubtitle}</SubPara>
+    </CardContent>
+  </Card>
+  ```
+- **Props**:
+  - `size?: "default" | "sm"`: Adjusts default inner spacing variables.
+  - Extends standard `React.ComponentProps<"div">`.
+
+### `Table`, `TableHeader`, `TableBody`, `TableFooter`, `TableHead`, `TableRow`, `TableCell`, `TableCaption`
+- **Path**: `packages/ui/src/components/ui/table.tsx`, adapters in `apps/*/src/components/ui/table.tsx`
+- **Layer**: Tier 1 UI Primitive
+- **Description**: Semantic data table system with responsive overflow handling, theme-reactive borders, hover highlight rows, and clean typographic headers. Used across all dashboard entity management views (`Endpoints`, `Events`, `Deliveries`, `EventTypes`) instead of wrapping tables in Card components.
+- **Pattern**:
+  ```tsx
+  <div className="overflow-hidden border border-border bg-canvas shadow-xs">
+    <Table className="text-xs">
+      <TableHeader className="bg-secondary2/40 text-muted-foreground">
+        <TableRow className="border-b border-border hover:bg-transparent">
+          <TableHead className="py-3 px-4 font-semibold text-muted-foreground">Header</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody className="divide-y divide-border">
+        <TableRow className="hover:bg-secondary2/30 transition-colors border-b border-border">
+          <TableCell className="py-3.5 px-4 font-normal">Cell Data</TableCell>
+        </TableRow>
+      </TableBody>
+    </Table>
+  </div>
+  ```
+
 ### `Toast` & `Toasts` (Stacked Morph Notifications)
 - **Path**: `packages/ui/src/components/ui/toast.tsx`, adapters in `apps/*/src/components/ui/toast.tsx`
 - **Layer**: Tier 1 UI Primitive
-- **Description**: Floating top-center stacked notifications engineered with spring animations, auto-dismiss timers, swipe-to-dismiss gestures, action buttons, and clean status glyphs (`success` emerald checkmark badge in `#2D6A4F`, `error` alert badge in destructive `#D9541E`, `warning` amber triangle in `#C38B22`, `info` nautical badge in `#124060`, and `pending` spinner). Styled to mirror the `@kobra/toast` aesthetic with rounded pill geometry (`rounded-full`) for single-line messages, rounded card geometry (`rounded-2xl`) for notifications with descriptions, fixed top-center placement (`top-5`), soft elevation shadows, crisp 1px borders (`border-border`), and full theme reactivity (`#F3EEE3` in light mode, `#111111` in dark mode).
+- **Description**: Floating top-center stacked notifications engineered with spring animations, auto-dismiss timers, swipe-to-dismiss gestures, action buttons, and clean status glyphs (`success` emerald checkmark badge in `#2D6A4F`, `error` alert badge in destructive `#D9541E`, `warning` amber triangle in `#C38B22`, `info` nautical badge in `#124060`, and `pending` spinner). Styled to mirror the `@kobra/toast` aesthetic with rounded pill geometry (`rounded-full`) for single-line messages, rounded card geometry (`rounded-2xl`) for notifications with descriptions, fixed top-center placement (`top-5`), soft elevation shadows, crisp 1px borders (`border-border`), and full theme reactivity (`#F3EEE3` in light mode, `#010412` in dark mode).
 - **Exports**: `ToastSide`, `ToastAlign`, `ToastPosition`, `ToastState`, `ToastAction`, `ToastInput`, `Note`, `toast`, `dismissToast`, `Toasts`.
 - **Color Usage**: Strict tokens from `globals.css` `:root`: `bg-card` surface backdrop with `backdrop-blur-md`, `border-border`, `text-foreground`, `text-muted-foreground`, `text-[#2D6A4F]` for success glyph, `text-destructive` for error badge, and `bg-foreground` & `text-background` for action buttons. Supported by `.toast-container` and `.toast-pill` rules in `globals.css` and `transpilePackages: ["@truehook/ui"]`.
 
 ### `SoundEffects` (Audio Layer)
 - **Path**: `packages/ui/src/components/ui/sound.tsx`, adapters in `apps/*/src/components/ui/sound.tsx`
-- **Layer**: Tier 1 UI Primitive / Audio
-- **Description**: Lightweight Web Audio API listener attached to `document` that detects interactive presses on `[data-slot]` and `[data-sound]` and plays non-intrusive procedural haptic feedback chimes and clicks without external audio files.
+- **Layer**: Tier 1 UI Primitive / Audio Layer
+- **Description**: Lightweight Web Audio API listener attached to `document` that detects interactive presses on `[data-slot="button"]`, `[data-sound]`, and related controls. Synthesizes non-intrusive procedural haptic feedback chimes and crisp tactile clicks entirely client-side with zero external `.mp3` loading overhead or network latency. Mounted at the root level of `apps/web` (`layout.tsx`), `apps/dashboard` (`App.tsx`), and `apps/admin` (`App.tsx`).
 
 ### `BackgroundSVG`
 - **Path**: `apps/dashboard/src/components/background/BackgroundSVG.tsx`, `apps/admin/src/components/background/BackgroundSVG.tsx`
@@ -173,23 +325,24 @@ When creating or modifying components, register them below:
 - **Color Usage**: Ambient nautical blue/cream tones for light mode surfaces.
 
 ### `TrueHookLogo`
-- **Path**: `apps/dashboard/src/modules/auth/TrueHookLogo.tsx`, `apps/admin/src/modules/auth/TrueHookLogo.tsx`
-- **Layer**: Branding / Auth
+- **Path**: `apps/dashboard/src/components/common/TrueHookLogo.tsx`, `apps/admin/src/modules/auth/TrueHookLogo.tsx`
+- **Layer**: Branding / Auth (Common Component)
 - **Description**: Interlocking webhook chain symbol with accessible SVG title, `small-logo-black.png` brand mark, and optional badge (e.g., "ADMIN").
 
 ### `SocialButtons`
-- **Path**: `apps/dashboard/src/modules/auth/SocialButtons.tsx`, `apps/admin/src/modules/auth/SocialButtons.tsx`
+- **Path**: `apps/admin/src/modules/auth/SocialButtons.tsx`
 - **Layer**: Auth Module
 - **Description**: Stacked secondary action buttons for GitHub, Google, and SSO authentication with centered icon assets.
 
 ### `SignInForm` & `SignUpForm`
-- **Path**: `apps/dashboard/src/modules/auth/SignInForm.tsx`, `apps/dashboard/src/modules/auth/SignUpForm.tsx`
-- **Layer**: Auth Module (BFF Server Actions)
-- **Description**: Centered, dark translucent auth cards (`max-w-[440px]`, `bg-[#181816]/90`, `border-[#262624]`) powered by Next.js Server Actions (`signInAction`, `signUpAction`) via React 19 `useActionState`. Features server-side input validation, error banners and inline field error hints in `#ea5c47`, password visibility toggle, pending submission spinners, secure HTTP-only cookie provisioning, and seamless redirect upon authentication.
+- **Path**: `apps/dashboard/src/app/router/routes/SignIn/components/SignInForm.tsx`, `apps/dashboard/src/app/router/routes/SignUp/components/SignUpForm.tsx`
+- **Layer**: Customer Auth Routes (`SignIn`, `SignUp`)
+- **Constants**: `SignIn/constant.ts` (`SIGN_IN_CONSTANTS`), `SignUp/constant.ts` (`SIGN_UP_CONSTANTS`)
+- **Description**: Centered, dark translucent auth cards (`max-w-[440px]`, `bg-[#181816]/90`, `border-[#262624]`) powered by React 19 SPA API integration. Features email/password authentication, field validation, password visibility toggles, pending submission spinners, error banners in `#ea5c47`, and seamless redirect upon authentication.
 - **Color Usage**:
-  - Primary CTA button: `#124060` with `#164e75` hover and `#f2f2e8` text.
-  - Error state / banners: `#ea5c47` background tint (`bg-[#ea5c47]/10`) and border (`border-[#ea5c47]/30`).
-  - Card & Canvas: `#181816` surface over `#141412` canvas.
+  - Primary CTA button: Terracotta accent (`bg-primary` / `#D9541E`) with hover scale 1.05 and hover color inversion.
+  - Error state / banners: `text-destructive` / `bg-destructive/10`.
+  - Card & Canvas: `#010412` obsidian canvas with embedded `BackgroundSVG`.
 
 ### `DashboardHeader`
 - **Path**: `apps/dashboard/src/components/layout/DashboardHeader.tsx`
@@ -197,136 +350,84 @@ When creating or modifying components, register them below:
 - **Description**: Sticky navigation header in clean cream/light mode (`#F3EEE3`). Displays TrueHook logo on the top-left, interactive Application Select pill (`Layers` icon, current active application name, and rotating chevron) with a dropdown popover to instantly switch between active applications, an "Open application panel" link routing to the full management view, and a circular user avatar on the top-right with user profile dropdown.
 - **Color Usage**: Background `bg-background/90`, border `border-border`, active application pill `bg-canvas border-border hover:bg-secondary2`, active item indicator `text-primary` (`#D9541E`).
 
-### `ApplicationSelector` & `CreateApplicationModal`
-- **Path**: `apps/dashboard/src/modules/applications/components/ApplicationSelector.tsx`, `apps/dashboard/src/modules/applications/components/CreateApplicationModal.tsx`
-- **Layer**: Applications Feature Module
-- **Description**: Main index application management interface.
-  - Matches the design from the mock: centered card with "Select an Application" title, subtitle, and "+ Create Application" button.
-  - In-flow dropdown menu: The application list renders directly beneath the select trigger in normal document flow inside the main card, ensuring the outer card naturally wraps the entire list with uniform bottom padding and prevents container cutoffs or overlays.
-  - Features custom scrollbar styling (`[scrollbar-width:thin] [scrollbar-color:#dcdcd4_transparent]`), item initial badges, and selection checkmarks.
-  - On application select: The dropdown closes and showcases the application's complete details (Name, ID with copy button, Description, Created Date, quick action buttons). Clicking the trigger again re-opens the list directly underneath.
-  - If the user has no applications: Shows clean `Select an application...` trigger which prompts "+ Create Application".
-  - `CreateApplicationModal`: Modal dialog to register a new application, with validation (name, description >= 10 chars, logo URL) powered by the BFF `createApplicationAction`. Unmounted when closed to ensure state and errors are clean on each open.
-- **Color Usage**: White card (`bg-white`, `border-[#e5e5dc]`), dark button (`bg-[#141412] text-white hover:bg-[#262624]`), nautical blue accents (`#124060`), and error hints in `#ea5c47`.
-
-### `DashboardOverview`
-- **Path**: `apps/dashboard/src/modules/dashboard/DashboardOverview.tsx`
-- **Layer**: Dashboard Module
-- **Description**: Authenticated customer workspace overview rendered in white/light mode (matching `apps/web`). Composes `DashboardHeader` with active tenant and active application context, welcome section with application description, metric overview cards (Active Endpoints, Events Streamed, Delivery Success Rate, HMAC Signing), and quick-start actions.
-- **Props Interface**:
-  - `user: AuthUser | null`
-  - `application?: Application | null`
-- **Color Usage**:
-  - Major scheme: `#ffffff` white canvas, `#ffffff` card surface, `#e5e5dc` light borders, `#141412` primary typography, `#70706a` muted labels.
-  - Accents: Nautical blue (`#124060`) for primary action buttons, warm brass (`#c39f59`) for status indicators, coral red (`#ea5c47`) for sign-out button hover state.
-
 ### `ApplicationSelector`
-- **Path**: `apps/dashboard/src/modules/applications/components/ApplicationSelector.tsx`
-- **Layer**: Applications Module
-- **Description**: Centered application selection card where customers choose their active tenant application or create a new one. Features in-flow dropdown list, comprehensive application metadata view (ID, description, creation date), and an "Enter <Application>" action button.
+- **Path**: `apps/dashboard/src/app/router/routes/SelectApplication/components/ApplicationSelector.tsx`
+- **Layer**: Tier 2B Route Orchestrator (`SelectApplication`)
+- **Constants**: `SelectApplication/constant.ts` (`formatCreatedDate`, `MONTH_NAMES`)
+- **Composed Sub-components**:
+  - `ApplicationSelectDropdown`: Dropdown selector built with `@truehook/ui` Select and custom option badges.
+  - `ApplicationDetailsCard`: Detailed display of the selected application (UUID with copy button, description, creation date, edit button, and delete button).
+  - `CreateApplicationModal`: Modal dialog to register a new application with validation (name, description, logo URL) and standardized `XButton`.
+  - `EditApplicationModal`: Modal dialog to update application attributes with pre-populated fields and `XButton`.
+  - `DeleteApplicationDialog`: Confirmation dialog for cascading application deletion.
 - **Key Behaviors**:
-  - Clicking "Enter <AppName>" saves the selected application to `localStorage` (localhost) and cookies (via Server Action `selectApplicationAction`), then forwards the user to `/dashboard`.
-  - Automatically restores selected application from `localStorage` on mount.
+  - Saves the selected application to `localStorage` and forwards the user to `/dashboard`.
+  - Automatically restores selected application on mount.
 - **Props Interface**:
   - `initialApplications: Application[]`
 
-
+### `DashboardOverview`
+- **Path**: `apps/dashboard/src/app/router/routes/Dashboard/components/DashboardOverview.tsx`
+- **Layer**: Tier 2B Route Orchestrator (`Dashboard`)
+- **Constants**: `Dashboard/constant.ts` (`DASHBOARD_CONSTANTS`, `METRIC_ICONS`)
+- **Composed Sub-components**:
+  - `DashboardWelcome`: Header section featuring application name, description, and link to register endpoints.
+  - `DashboardMetrics`: 4-card telemetry grid (Active Endpoints, Events Streamed, Delivery Success, HMAC Signing) with Lucide metric icons.
+  - `DashboardQuickStart`: Getting-started onboarding card with quick action links to events dispatch and API documentation.
+- **Props Interface**:
+  - `user: AuthUser | null`
+  - `application?: Application | null`
 
 ### `QueryProvider`
 - **Path**: `apps/dashboard/src/components/providers/QueryProvider.tsx`
 - **Layer**: Global Application Provider
-- **Description**: TanStack React Query client provider wrapping the root dashboard layout. Configured with a 60-second default `staleTime`, window focus revalidation disabled, and automatic single retry policy. Isolates query client instances across Next.js App Router client boundaries.
+- **Description**: TanStack React Query client provider wrapping the root dashboard layout. Configured with a 60-second default `staleTime`, window focus revalidation disabled, and automatic single retry policy.
 
 ### `EventTypesManager`
-- **Path**: `apps/dashboard/src/modules/event-types/components/EventTypesManager.tsx`
-- **Layer**: Event Types Feature Module (TanStack Query)
-- **Description**: Full management interface for defining, searching, editing, and deleting event types within the active application context.
-  - **TanStack Query Integration**: Integrated with `useEventTypesQuery` for automatic caching, background revalidation, and immediate cache synchronization across mutations (`useCreateEventTypeMutation`, `useUpdateEventTypeMutation`, `useDeleteEventTypeMutation`). Includes a manual refetch trigger.
-  - **Header & Metric**: Displays active application badge, total event count, and "+ Create Event Type" CTA button.
-  - **Search & Filter**: Real-time filtering across event identifiers and descriptions with instant clear action.
-  - **Table & Actions**: Monospace event identifier pill with one-click copy button, description text, formatted creation date, edit action (`Pencil`), and delete action (`Trash2`).
-  - **Empty States**: Distinct empty states for no configured event types and zero search matches.
-- **Color Usage**: White surface (`bg-white`, `border-[#e5e5dc]`), deep nautical blue (`#124060`) for primary buttons and identifier tags, coral red (`#ea5c47`) for destructive delete actions.
+- **Path**: `apps/dashboard/src/app/router/routes/EventTypes/components/EventTypesManager.tsx`
+- **Layer**: Tier 2B Route Orchestrator (`EventTypes`)
+- **Constants**: `EventTypes/constant.ts` (`EVENT_TYPE_COLUMNS`, `formatEventTypeDate`)
+- **Composed Sub-components**:
+  - `EventTypeMetricCards`: Configured event types metric count card.
+  - `EventTypesTable`: Monospace identifier pill with copy button, description, creation date, and edit/delete row actions.
+  - `EventTypesEmptyState`: Empty states for zero event types or empty search results.
+  - `CreateEventTypeModal`: Modal dialog for creating new event types with RFC schema validation and `XButton`.
+  - `EditEventTypeModal`: Modal dialog for editing existing event types with `XButton`.
+  - `DeleteEventTypeDialog`: Destructive confirmation dialog for removing event types.
 - **Props Interface**:
   - `application: Application | null`
   - `initialEventTypes: EventType[]`
 
-### `CreateEventTypeModal` & `EditEventTypeModal`
-- **Path**: `apps/dashboard/src/modules/event-types/components/CreateEventTypeModal.tsx`, `apps/dashboard/src/modules/event-types/components/EditEventTypeModal.tsx`
-- **Layer**: Event Types Feature Module
-- **Description**: Accessible modal dialogs for creating and editing event types. Powered by React 19 `useActionState` and Server Actions (`createEventTypeAction`, `updateEventTypeAction`). Includes validation for event identifier (1-255 characters) and description (minimum 10 characters), error banners, inline field errors in `#ea5c47`, and loading spinners during submission.
-- **Color Usage**: White dialog card (`bg-white`), `#124060` nautical blue primary buttons, `#ea5c47` validation hints.
-
-### `DeleteEventTypeDialog`
-- **Path**: `apps/dashboard/src/modules/event-types/components/DeleteEventTypeDialog.tsx`
-- **Layer**: Event Types Feature Module
-- **Description**: Confirmation dialog for deleting an event type. Shows warning about potential impact on active webhooks listening exclusively to the deleted identifier.
-- **Color Usage**: Coral red `#ea5c47` warning icon and delete button.
-
 ### `EndpointsManager`
-- **Path**: `apps/dashboard/src/modules/endpoints/components/EndpointsManager.tsx`
-- **Layer**: Webhook Endpoints Feature Module (TanStack Query)
-- **Description**: Full management interface for registering, inspecting, editing, and deleting webhook endpoints within the active application context.
-  - **TanStack Query Integration**: Integrated with `useEndpointsQuery` for automatic caching, background revalidation, and immediate cache synchronization across mutations (`useCreateEndpointMutation`, `useUpdateEndpointMutation`, `useDeleteEndpointMutation`). Includes a manual refetch trigger.
-  - **Header & Metrics**: Displays active application badge, total endpoint count, active count, disabled count, and "+ Register Endpoint" CTA button.
-  - **Search & Filter**: Real-time filtering across endpoint destination URLs with clear filter action.
-  - **Table & Actions**:
-    - Destination URL with HTTP/HTTPS protocol tags and one-click copy button.
-    - Subscribed event types rendered as pill tags with an interactive on-hover `HoverCard` modal on the `+<count>` indicator displaying all remaining event types.
-    - Active vs. Disabled status pills with pulsing indicator.
-    - Webhook Signing Secret with toggle mask/reveal (`Eye` / `EyeOff`) and copy button.
-    - Formatted creation timestamp.
-    - Edit action (`Pencil`) and delete confirmation action (`Trash2`).
-  - **Empty States**: Distinct empty states for no configured endpoints and zero search matches.
-- **Color Usage**: Semantic custom tokens from `globals.css` `:root` (`bg-canvas`, `bg-background`, `border-border`, `text-foreground`, `text-muted-foreground`, `bg-primary`, `text-primary`, `text-destructive`).
+- **Path**: `apps/dashboard/src/app/router/routes/Endpoints/components/EndpointsManager.tsx`
+- **Layer**: Tier 2B Route Orchestrator (`Endpoints`)
+- **Constants**: `Endpoints/constant.ts` (`ENDPOINT_COLUMNS`, `formatEndpointDate`, `maskSigningSecret`)
+- **Composed Sub-components**:
+  - `EndpointMetricCards`: 3-card overview grid (Total Endpoints, Active Delivery, Paused/Inactive).
+  - `EndpointsTable`: Destination URLs with protocol tags, subscribed event badges with overflow count, active/disabled status pills, masked secret toggle, edit action, and delete trigger.
+  - `EndpointsEmptyState`: Empty states for no endpoints configured or unmatched search queries.
+  - `CreateEndpointModal`: Modal dialog for registering webhook endpoints with URL validation and `EventTypeMultiSelect`.
+  - `EditEndpointModal`: Modal dialog for modifying endpoint settings, secrets, and events.
+  - `DeleteEndpointDialog`: Confirmation modal warning of permanent webhook traffic drop.
+  - `EventTypeMultiSelect`: Tag-based multi-select combobox for subscribing endpoints to event types.
 - **Props Interface**:
   - `application: Application | null`
   - `initialEndpoints: Endpoint[]`
 
-### `CreateEndpointModal` & `EditEndpointModal`
-- **Path**: `apps/dashboard/src/modules/endpoints/components/CreateEndpointModal.tsx`, `apps/dashboard/src/modules/endpoints/components/EditEndpointModal.tsx`
-- **Layer**: Webhook Endpoints Feature Module
-- **Description**: Accessible modal dialogs for registering and editing webhook endpoints. Powered by TanStack Query mutations and BFF Server Actions (`createEndpointAction`, `updateEndpointAction`). Includes URL validation (must be valid HTTP/HTTPS), optional custom signing secret input (with auto-generation fallback), enabled delivery toggle, `EventTypeMultiSelect` for selecting specific event types as tags with close buttons, error banners, inline field errors in `text-destructive`, and loading spinners during submission.
-- **Color Usage**: Semantic tokens (`bg-canvas`, `border-border`, `bg-primary`, `text-primary-foreground`, `text-destructive`).
-
-### `EventTypeMultiSelect`
-- **Path**: `apps/dashboard/src/modules/endpoints/components/EventTypeMultiSelect.tsx`
-- **Layer**: Webhook Endpoints Feature Module
-- **Description**: Interactive multi-select combobox component for choosing subscribed event types. Renders selected event types as tags/boxes inside the select trigger container, each equipped with an individual close button (`X`) for rapid removal. Features a dropdown popover with real-time search filtering, checkmark selection indicators, "Select all" and "Clear" quick action triggers, an inline "Create new event type" form with instant optimistic selection, outside click dismissal, and keyboard accessibility. Leaving the selection empty ensures no events are dispatched to the endpoint.
-- **Color Usage**: Semantic tokens (`bg-canvas`, `border-input`, `border-primary`, `bg-secondary2`, `text-foreground`, `bg-popover`, `text-muted-foreground`).
-- **Props Interface**:
-  - `applicationId?: string`
-  - `eventTypes: EventType[]`
-  - `selectedIds: string[]`
-  - `onChange: (ids: string[]) => void`
-  - `disabled?: boolean`
-
-### `DeleteEndpointDialog`
-- **Path**: `apps/dashboard/src/modules/endpoints/components/DeleteEndpointDialog.tsx`
-- **Layer**: Webhook Endpoints Feature Module
-- **Description**: Confirmation dialog for deleting a webhook endpoint. Highlights the endpoint URL and warns about permanently dropping webhook deliveries to the destination.
-- **Color Usage**: Semantic destructive tokens (`bg-destructive/10`, `text-destructive`, `bg-destructive`).
-
-### `DeleteApplicationDialog`
-- **Path**: `apps/dashboard/src/modules/applications/components/DeleteApplicationDialog.tsx`
-- **Layer**: Applications Feature Module
-- **Description**: Confirmation dialog for permanently deleting an application. Warns the user of cascading deletion of all associated endpoints, events, and deliveries. Triggers the BFF `deleteApplicationAction` and clears local and cookie session caches upon completion.
-- **Color Usage**: Semantic destructive tokens (`bg-destructive/10`, `text-destructive`, `bg-destructive`).
-
 ### `Sidebar`
 - **Path**: `apps/dashboard/src/components/layout/Sidebar.tsx`
 - **Layer**: Shared Structural Layout Component
-- **Description**: Collapsible and responsive navigation sidebar styled with the sleek obsidian theme (`dark bg-[#111111]`, `text-[#F3EEE3]`, `border-[#F3EEE3]/15`).
+- **Description**: Collapsible and responsive navigation sidebar styled with the sleek obsidian theme (`dark bg-[#010412]`, `text-[#F3EEE3]`, `border-[#F3EEE3]/15`).
   - **Desktop Collapse**: Toggles between expanded (`w-60`) and compact collapsed mode (`md:w-16`). When collapsed, navigation titles hide and icons center (`h-10 w-10`), with an expand button in the sidebar header.
   - **Mobile Drawer**: Off-screen on mobile (`-translate-x-full`) with smooth slide-in transition (`translate-x-0`). Includes close (`X`) button and closes automatically when clicking links or backdrop.
   - **Navigation & Active Highlighting**: Highlights active route with terracotta accent (`bg-primary text-primary-foreground font-semibold shadow-xs`) and right-aligned `ChevronRight` indicator. Inactive items use `text-muted-foreground hover:bg-[#F3EEE3]/10 hover:text-foreground`.
   - **Footer**: Subtle copyright stamp automatically hidden when collapsed on desktop.
-- **Color Usage**: Strict 3-color dark palette: `bg-[#111111]`, border `border-[#F3EEE3]/15`, active indicator `bg-primary` (`#D9541E`), text `text-muted-foreground` (`#F3EEE3a6`) / `hover:text-foreground` (`#F3EEE3`).
+- **Color Usage**: Strict 3-color dark palette: `bg-[#010412]`, border `border-[#F3EEE3]/15`, active indicator `bg-primary` (`#D9541E`), text `text-muted-foreground` (`#F3EEE3a6`) / `hover:text-foreground` (`#F3EEE3`).
 
 ### `ProtectedLayoutShell`
 - **Path**: `apps/dashboard/src/components/layout/ProtectedLayoutShell.tsx`
 - **Layer**: Layout Wrapper Component
-- **Description**: Client-side layout shell that orchestrates the collapsible sidebar, mobile overlay backdrop, sticky `DashboardHeader`, and main content viewport for authenticated user routes.
+- **Description**: Client-side layout shell that orchestrates the viewport containment (`h-screen max-h-screen overflow-hidden`), collapsible sidebar with independent navigation scroll, mobile overlay backdrop, sticky `DashboardHeader` (`shrink-0`), and isolated scrollable main content viewport (`<main className="flex-1 min-h-0 overflow-y-auto custom-scrollbar">`) for authenticated customer routes.
 - **Props Interface**:
   - `user: AuthUser | null`
   - `application: Application | null`
@@ -357,9 +458,15 @@ When creating or modifying components, register them below:
   - `showDetails?: boolean`
 
 ### `EventsManager`
-- **Path**: `apps/dashboard/src/modules/events/components/EventsManager.tsx`
-- **Layer**: Feature Domain Module (`modules/events`)
-- **Description**: Webhook event publication and telemetry stream workspace adhering strictly to the `mx-auto max-w-7xl` layout pattern. Features a standardized page header with category eyebrow, active application pill, description, quick refresh button, and publish modal trigger. Displays a 4-card overview grid (Total Events, Dispatched Deliveries, Event Types, and Avg Fanout Ratio). Includes a real-time search input, event type filter selector, and high-contrast table displaying monospace event IDs with hover copy feedback, styled event type pills, payload previews in code snippets, fanout delivery counters, relative/absolute timestamps, and one-click inspection triggers.
+- **Path**: `apps/dashboard/src/app/router/routes/Events/components/EventsManager.tsx`
+- **Layer**: Tier 2B Route Orchestrator (`Events`)
+- **Constants**: `Events/constant.ts` (`EVENT_TABLE_COLUMNS`, `formatEventDate`, `getEventRelativeTime`)
+- **Composed Sub-components**:
+  - `EventMetricCards`: 3-card telemetry summary (Dispatched Events, Event Types, Fanout Ratio).
+  - `EventsTable`: High-contrast data table with monospace event IDs, copy feedback, event type pills, payload previews, fanout counters, timestamps, and inspection triggers.
+  - `EventsEmptyState`: Empty state for zero events or filter reset states.
+  - `PublishEventModal`: Modal dialog for emitting test webhook events with JSON validator and syntax highlighting.
+  - `EventDetailModal`: Full event telemetry inspector displaying payload, timestamp, and fanout deliveries target list.
 - **Props Interface**:
   - `application: Application | null`
   - `initialEvents: EventItem[]`
@@ -367,9 +474,9 @@ When creating or modifying components, register them below:
   - `eventTypes: EventType[]`
 
 ### `PublishEventModal`
-- **Path**: `apps/dashboard/src/modules/events/components/PublishEventModal.tsx`
-- **Layer**: Feature Domain Module (`modules/events`)
-- **Description**: Modal dialog for emitting webhook events. Contains an empty state guiding users to create event types if none are registered, an event type dropdown selector, an interactive JSON payload editor with "Format JSON" and "Sample Data" utilities, real-time RFC-8259 syntax validation alerts, and submission states with loading spinners.
+- **Path**: `apps/dashboard/src/app/router/routes/Events/components/PublishEventModal.tsx`
+- **Layer**: Tier 2B Route Co-located Dialog (`Events`)
+- **Description**: Modal dialog for emitting webhook events. Contains an empty state guiding users to create event types if none are registered, an event type dropdown selector, an interactive JSON payload editor with "Format JSON" and "Sample Data" utilities, real-time RFC-8259 syntax validation alerts, a standardized `XButton`, and submission states with loading spinners.
 - **Props Interface**:
   - `isOpen: boolean`
   - `applicationId: string`
@@ -378,9 +485,9 @@ When creating or modifying components, register them below:
   - `onSuccess?: (event: EventDetail) => void`
 
 ### `EventDetailModal`
-- **Path**: `apps/dashboard/src/modules/events/components/EventDetailModal.tsx`
-- **Layer**: Feature Domain Module (`modules/events`)
-- **Description**: Comprehensive inspection dialog displaying the full event payload with one-click JSON copy, copyable event ID, formatted timestamp, and a detailed fanout deliveries target list with destination URLs, status badges (`success`, `failed`, `pending`), attempt counts, and direct links to the deliveries telemetry view.
+- **Path**: `apps/dashboard/src/app/router/routes/Events/components/EventDetailModal.tsx`
+- **Layer**: Tier 2B Route Co-located Dialog (`Events`)
+- **Description**: Comprehensive inspection dialog displaying the full event payload with one-click JSON copy, copyable event ID, formatted timestamp, standardized `XButton`, and a detailed fanout deliveries target list with destination URLs, status badges (`success`, `failed`, `pending`), attempt counts, and direct links to the deliveries telemetry view.
 - **Props Interface**:
   - `isOpen: boolean`
   - `applicationId: string`
@@ -388,60 +495,80 @@ When creating or modifying components, register them below:
   - `onClose: () => void`
 
 ### `DeliveriesManager`
-- **Path**: `apps/dashboard/src/modules/deliveries/components/DeliveriesManager.tsx`
-- **Layer**: Feature Domain Module (`modules/deliveries`)
-- **Description**: HTTP delivery attempt monitoring dashboard enclosed in the standardized `mx-auto max-w-7xl` container. Features a page header with telemetry eyebrow, active application pill, description, and refresh button. Displays a 4-metric pipeline summary grid (Total Deliveries, Delivery Success Rate percentage, Failed Deliveries, and In-Flight/Retrying). Provides a segmented status control with live count badges (`All`, `Success`, `Failed`, `Pending`), destination URL/event type search, and a structured table rendering status icons, POST method tags, copyable destination URLs, attempt counts, timestamps, and row action buttons for inspecting and replaying deliveries.
+- **Path**: `apps/dashboard/src/app/router/routes/Deliveries/components/DeliveriesManager.tsx`
+- **Layer**: Tier 2B Route Orchestrator (`Deliveries`)
+- **Constants**: `Deliveries/constant.ts` (`DELIVERY_COLUMNS`, `formatDeliveryDate`, `getDeliveryRelativeTime`)
+- **Composed Sub-components**:
+  - `DeliveryMetricCards`: 4-card delivery health summary (Total Deliveries, Successful Deliveries, Failed Deliveries, Avg Latency).
+  - `DeliveriesTable`: Status badges with icons, POST method tags, copyable URLs, attempt counts, relative times, and replay triggers.
+  - `DeliveriesEmptyState`: Empty filter and zero-delivery states.
+  - `DeliveryDetailModal`: Comprehensive attempt telemetry modal with HTTP status codes, headers, response body, latency, and instant replay action.
 - **Props Interface**:
   - `application: Application | null`
   - `initialDeliveries: DeliveryItem[]`
   - `totalDeliveries: number`
 
 ### `DeliveryDetailModal`
-- **Path**: `apps/dashboard/src/modules/deliveries/components/DeliveryDetailModal.tsx`
-- **Layer**: Feature Domain Module (`modules/deliveries`)
-- **Description**: Telemetry modal for inspecting delivery attempts. Displays the destination endpoint URL with copy action, delivery ID, scheduled next attempt notice, original event payload code block, and an accordion-style attempt history list. Each attempt displays its attempt number, HTTP status code badge (with 2xx success and error tints), duration in milliseconds, error diagnostic callouts, formatted outgoing request headers, and formatted HTTP response body. Also provides an instant delivery replay trigger with loading state.
+- **Path**: `apps/dashboard/src/app/router/routes/Deliveries/components/DeliveryDetailModal.tsx`
+- **Layer**: Tier 2B Route Co-located Dialog (`Deliveries`)
+- **Description**: Telemetry modal for inspecting delivery attempts. Displays destination endpoint URL with copy action, delivery ID, scheduled next attempt notice, original event payload code block, standardized `XButton`, and an accordion-style attempt history list. Each attempt displays its attempt number, HTTP status code badge (with 2xx success and error tints), duration in milliseconds, error diagnostic callouts, formatted outgoing request headers, and formatted HTTP response body. Also provides an instant delivery replay trigger with loading state.
 - **Props Interface**:
   - `isOpen: boolean`
   - `applicationId: string`
   - `delivery: DeliveryItem | null`
   - `onClose: () => void`
 
-### `ApplicationsManager`
-- **Path**: `apps/dashboard/src/modules/applications/components/ApplicationsManager.tsx`
-- **Layer**: Feature Domain Module (`modules/applications`)
-- **Description**: Comprehensive application workspace manager. Displays metric overview cards (Total Applications, Active Workspace, Security Standard), real-time name and description filtering, application cards with copyable IDs, relative creation dates, active workspace badges, and action triggers for instant workspace switching via `selectApplicationAction`, application creation (`CreateApplicationModal`), and deletion (`DeleteApplicationDialog`).
-- **Props Interface**:
-  - `initialApplications: Application[]`
-  - `activeApplication: Application | null`
-
 ### `MyAccountManager`
-- **Path**: `apps/dashboard/src/modules/account/components/MyAccountManager.tsx`
-- **Layer**: Feature Domain Module (`modules/account`)
-- **Description**: User profile, security, and account management interface. Features a verified member header with avatar/initial fallback, member since date, copyable account UUID, a personal details form (name, email, logo/avatar URL) powered by BFF action `updateUserAction` with live feedback and session cookie updates, and password update utilities.
+- **Path**: `apps/dashboard/src/app/router/routes/MyAccount/components/MyAccountManager.tsx`
+- **Layer**: Tier 2B Route Orchestrator (`MyAccount`)
+- **Constants**: `MyAccount/constant.ts` (`SECURITY_REQUIREMENTS`, `formatAccountDate`)
+- **Composed Sub-components**:
+  - `AccountOverviewCard`: User avatar, name, email, copyable account ID, role badge, and account creation date.
+  - `AccountProfileForm`: Editable form for updating user full name and email with validation.
+  - `AccountSecurityCard`: Password policy checklist and security credential controls.
 - **Props Interface**:
   - `user: AuthUser | null`
 
 ### `SettingsManager`
-- **Path**: `apps/dashboard/src/modules/settings/components/SettingsManager.tsx`
-- **Layer**: Feature Domain Module (`modules/settings`)
-- **Description**: Platform and delivery configuration interface. Manages active application defaults, configurable outgoing HTTP connection timeout (3s–60s), maximum retry attempts (1–10) with jitter backoff, HMAC-SHA256 signature details, SSRF mitigation guardrails, email failure alert preferences, and danger zone safeguards.
+- **Path**: `apps/dashboard/src/app/router/routes/Settings/components/SettingsManager.tsx`
+- **Layer**: Tier 2B Route Orchestrator (`Settings`)
+- **Constants**: `Settings/constant.ts` (`DEFAULT_SETTINGS`, `SECURITY_FEATURES`)
+- **Composed Sub-components**:
+  - `WorkspaceSettingsCard`: Active workspace details, UUID copy button, and theme mode toggle.
+  - `DeliveryPolicyCard`: Outgoing HTTP connection timeout slider/number input (3s–60s), max retry attempts with exponential jitter backoff, and security guardrail checklist (HMAC-SHA256, SSRF protection, DNS revalidation, payload size limits).
+  - `AlertRulesCard`: Delivery failure email alerts toggle, consecutive failure threshold, and weekly digest preferences.
 - **Props Interface**:
   - `application: Application | null`
   - `user: AuthUser | null`
 
 ### `HelpSupportManager`
-- **Path**: `apps/dashboard/src/modules/help/components/HelpSupportManager.tsx`
-- **Layer**: Feature Domain Module (`modules/help`)
-- **Description**: Developer documentation and support interface. Features an operational system status indicator with pulsing beacon, quickstart and signature verification resource cards, an interactive FAQ accordion covering at-least-once delivery, retry backoff, and SSRF protections, and a direct support ticket submission form with reference ID generation.
+- **Path**: `apps/dashboard/src/app/router/routes/Help/components/HelpSupportManager.tsx`
+- **Layer**: Tier 2B Route Orchestrator (`Help`)
+- **Constants**: `Help/constant.ts` (`FAQ_ITEMS`, `RESOURCE_CARDS`, `TICKET_CATEGORIES`)
+- **Composed Sub-components**:
+  - `HelpResourceCards`: Quickstart, Signature Verification, and API Documentation cards with external/internal links.
+  - `HelpFaqSection`: Collapsible accordion FAQ list explaining at-least-once delivery, retry backoff, and SSRF security.
+  - `HelpContactForm`: Support ticket submission form with category selection, issue description, and ticket reference ID generation.
 - **Props Interface**:
   - None (Self-contained presentation and ticket submission state)
 
 ### `AdminHeader`
 - **Path**: `apps/admin/src/components/layout/AdminHeader.tsx`
 - **Layer**: Layout Adapter / Navigation
-- **Description**: Sticky operator header featuring TrueHook ADMIN branding badge, active navigation links (Fleet & Health), current operator email and name, and sign-out form invoking BFF Server Action `signOutAction`.
+- **Description**: Sticky operator header featuring TrueHook ADMIN branding badge, interactive Application Scope dropdown pill to toggle between Global Platform and individual tenant workspaces, primary navigation links (Fleet & Health, Dashboard, Applications, Endpoints, Events, Deliveries, Event Types), ThemeToggle, operator profile badge, and sign out control.
 - **Props Interface**:
   - `user: AdminUser | null`
+
+### `AdminDashboardManager`
+- **Path**: `apps/admin/src/app/router/routes/Dashboard/components/DashboardManager.tsx`
+- **Layer**: Tier 2B Route Orchestrator (`Dashboard`)
+- **Constants**: `Dashboard/constant.ts` (`DASHBOARD_CONSTANTS`, `formatDashboardDate`)
+- **Composed Sub-components**:
+  - `DashboardTelemetryCards`: Real-time active endpoints, dispatched events, delivery count, and success rate cards.
+  - `DashboardRecentDeliveries`: Live delivery attempt pipeline table with status indicators and quick diagnose links.
+  - `DashboardRecentEvents`: Recent events stream table with JSON payload previews and fanout counters.
+- **Props Interface**:
+  - None (Consumes `AdminAppContext` for active scope)
 
 ### `OverviewManager`
 - **Path**: `apps/admin/src/modules/overview/OverviewManager.tsx`
@@ -508,6 +635,109 @@ When creating or modifying components, register them below:
 - **Description**: Billing and refund policy detailing the 14-day 100% money-back guarantee on paid plans, tiered monthly SLA downtime credits (<99.95%), cancellation policies, and refund submission instructions.
 - **Props Interface**:
   - None (Self-contained presentation)
+
+### `Heading`
+- **Path**: `packages/ui/src/components/ui/heading.tsx`, adapters in `apps/*/src/components/ui/heading.tsx`
+- **Layer**: Tier 1 UI Primitive
+- **Description**: Modular, polymorphic typography primitive for page and section headings. Engineered with strict font smoothing (`font-sans antialiased text-foreground tracking-tight transition-colors duration-150`) and crisp typography metrics matching Geist and Inter standards. Complies strictly with TrueHook's custom semantic color system (`text-foreground`, `text-primary`, `text-muted-foreground`, `text-brass`, `text-destructive`).
+- **Props Interface**:
+  - `as?: "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "span" | "div"`: Rendered HTML tag (default `"h1"`).
+  - `size?: "default" | "5xl" | "4xl" | "3xl" | "2xl" | "xl" | "lg" | "md" | "sm"`: Font size and responsive scale (`2xl` renders `text-xl sm:text-2xl font-bold tracking-tight leading-snug`).
+  - `variant?: "default" | "muted" | "primary" | "destructive" | "brass"`: Semantic color token variant.
+  - `weight?: "bold" | "semibold" | "medium" | "normal" | "extrabold"`: Font weight.
+  - `tracking?: "tight" | "tighter" | "normal" | "wide"`: Letter spacing.
+  - Extends standard `React.HTMLAttributes<HTMLHeadingElement>`.
+
+### `SubHeading`
+- **Path**: `packages/ui/src/components/ui/sub-heading.tsx` & `heading.tsx`, adapters in `apps/*/src/components/ui/sub-heading.tsx`
+- **Layer**: Tier 1 UI Primitive
+- **Description**: Polymorphic sub-heading primitive for section subtitles, card headers, and kicker labels. Uses `font-sans antialiased` with tuned leading and tracking for crystal-clear readability.
+- **Props Interface**:
+  - `as?: "h2" | "h3" | "h4" | "h5" | "h6" | "p" | "span" | "div"`: Rendered HTML tag (default `"h2"`).
+  - `size?: "default" | "xl" | "lg" | "md" | "sm" | "xs"`: Scale (`xs` provides mono uppercase kicker styling; `sm` provides `text-sm font-semibold tracking-tight`).
+  - `variant?: "default" | "foreground" | "primary" | "destructive" | "brass"`: Semantic color variant (default `muted`).
+  - `weight?: "semibold" | "medium" | "normal" | "bold"`: Font weight.
+  - Extends standard `React.HTMLAttributes<HTMLHeadingElement>`.
+
+### `SubPara` (alias `SubParagraph`)
+- **Path**: `packages/ui/src/components/ui/sub-para.tsx` & `heading.tsx`, adapters in `apps/*/src/components/ui/sub-para.tsx`
+- **Layer**: Tier 1 UI Primitive
+- **Description**: Polymorphic paragraph primitive for supporting copy, explanations, secondary descriptions, and captions with grayscale font antialiasing (`font-sans antialiased`).
+- **Props Interface**:
+  - `as?: "p" | "span" | "div"`: Rendered HTML tag (default `"p"`).
+  - `size?: "default" | "base" | "sm" | "lg" | "xs"`: Text size and line height (`sm` provides `text-sm leading-normal`).
+  - `variant?: "default" | "foreground" | "dim" | "primary" | "destructive" | "brass"`: Semantic color variant (default `muted`).
+  - `weight?: "normal" | "medium"`: Font weight.
+  - Extends standard `React.HTMLAttributes<HTMLParagraphElement>`.
+
+### `CustomTabButton` & `CustomTabButtons`
+- **Path**: `packages/ui/src/components/ui/custom-tab-buttons.tsx`, adapters in `apps/*/src/components/ui/custom-tab-buttons.tsx`
+- **Layer**: Tier 1 UI Primitive
+- **Description**: Reusable polymorphic tab and navigation button component with the visual style and interaction effects of the dashboard sidebar. Supports active terracotta highlights (`bg-primary text-primary-foreground font-semibold shadow-xs`), subtle chevron indicators, smooth hover transitions (`transition-all duration-150`), hover micro-scaling (`hover:scale-[1.02] active:scale-[0.98]`), and responsive collapsed state handling (`isCollapsed`).
+- **Props Interface (`CustomTabButtonProps`)**:
+  - `as?: React.ElementType`: Polymorphic component (`Link` from `react-router-dom`, `next/link`, `button`, etc.).
+  - `isActive?: boolean`: Whether the tab or nav link is currently active.
+  - `isCollapsed?: boolean`: Whether the container/sidebar is in icon-only collapsed mode.
+  - `icon?: React.ComponentType<{ size?: number; className?: string }> | React.ReactNode`: Leading icon.
+  - `label?: React.ReactNode`: Button label text or element.
+  - `badge?: React.ReactNode`: Optional trailing badge (e.g., notification count).
+  - `showChevron?: boolean`: Whether to show the right-aligned chevron arrow on active state (default `true`).
+  - `to?: string`: Target URL for React Router links.
+  - `href?: string`: Target URL for anchors/Next.js links.
+  - Extends standard `React.ButtonHTMLAttributes<HTMLElement>`.
+
+### `Card`, `CardHeader`, `CardTitle`, `CardDescription`, `CardContent`, `CardFooter`
+- **Path**: `packages/ui/src/components/ui/card.tsx`, adapters in `apps/*/src/components/ui/card.tsx`
+- **Layer**: Tier 1 UI Primitive
+- **Description**: Structured container and showcase component designed to display telemetry metrics, entity summaries, data tables, and quick-action guides with consistent padding, subtle elevation shadow, theme reactivity, and smooth hover depth transitions (`hover:shadow-[0_5px_15px_rgba(0,0,0,0.1)] transition-all duration-300`).
+- **Standard Metric Pattern**:
+  ```tsx
+  <Card className="border border-border bg-canvas p-5 shadow-xs">
+    <CardHeader className="flex flex-row items-center justify-between p-0">
+      <span className="text-xs font-medium text-muted-foreground">{metricTitle}</span>
+      <Icon className="h-4 w-4 text-muted-foreground" />
+    </CardHeader>
+    <CardContent className="mt-3 p-0">
+      <div className="text-2xl font-bold text-foreground">{metricValue}</div>
+      <SubPara size="xs" className="mt-1">{metricSubtitle}</SubPara>
+    </CardContent>
+  </Card>
+  ```
+- **Props**:
+  - `size?: "default" | "sm"`: Adjusts default inner spacing variables.
+  - Extends standard `React.ComponentProps<"div">`.
+
+### `Table`, `TableHeader`, `TableBody`, `TableFooter`, `TableHead`, `TableRow`, `TableCell`, `TableCaption`
+- **Path**: `packages/ui/src/components/ui/table.tsx`, adapters in `apps/*/src/components/ui/table.tsx`
+- **Layer**: Tier 1 UI Primitive
+- **Description**: Semantic data table system with responsive overflow handling, theme-reactive borders, hover highlight rows, and clean typographic headers. Used across all dashboard entity management views (`Endpoints`, `Events`, `Deliveries`, `EventTypes`) instead of wrapping tables in Card components.
+- **Pattern**:
+  ```tsx
+  <div className="overflow-hidden border border-border bg-canvas shadow-xs">
+    <Table className="text-xs">
+      <TableHeader className="bg-secondary2/40 text-muted-foreground">
+        <TableRow className="border-b border-border hover:bg-transparent">
+          <TableHead className="py-3 px-4 font-semibold text-muted-foreground">Header</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody className="divide-y divide-border">
+        <TableRow className="hover:bg-secondary2/30 transition-colors border-b border-border">
+          <TableCell className="py-3.5 px-4 font-normal">Cell Data</TableCell>
+        </TableRow>
+      </TableBody>
+    </Table>
+  </div>
+  ```
+
+### `Toast` & `Toasts`
+- **Path**: `packages/ui/src/components/ui/toast.tsx`, adapters in `apps/*/src/components/ui/toast.tsx`, package stylesheet in `packages/ui/src/globals.css`
+- **Layer**: Tier 1 UI Primitive
+- **Description**: Toast notification system featuring morphing pill alerts, drag-to-dismiss gesture, swipe animations, and self-contained CSS styles (`.toast-container`, `.toast-pill`, `.toast-detail`, reduced-motion, reduced-transparency) embedded directly in the package component.
+- **Exported Symbols**:
+  - `toast(input: string | ToastInput)`: Imperative trigger function.
+  - `dismissToast(id: string)`: Programmatic dismissal function.
+  - `Toasts`: Portal container mount component.
+  - `toastStyles`: Exported CSS string containing `.toast-container`, `.toast-pill`, and `.toast-detail` styles.
 
 ---
 

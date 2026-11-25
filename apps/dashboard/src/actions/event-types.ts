@@ -1,17 +1,12 @@
-"use server";
-
-import { revalidatePath } from "next/cache";
 import { getAuthToken } from "@/lib/session";
 import type {
   CreateEventTypeState,
   EventType,
   UpdateEventTypeState,
-} from "@/modules/event-types/types";
+} from "@/types";
 
-const BACKEND_URL =
-  process.env.NEXT_BACKEND_URL ||
-  process.env.BACKEND_API_URL ||
-  "http://localhost:5000";
+const revalidatePath = (_path: string) => {};
+const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || "";
 
 interface BackendResponse<T = unknown> {
   status: boolean;
@@ -91,7 +86,9 @@ export async function getEventTypesAction(
   if (!applicationId) return [];
 
   const token = await getAuthToken();
-  if (!token) return [];
+  if (!token) {
+    throw new Error("Authentication required");
+  }
 
   try {
     let res = await fetch(

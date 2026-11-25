@@ -39,6 +39,7 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} ${inter.variable} h-full antialiased`}
     >
       <head>
+        <link rel="preload" href="/ink.png" as="image" type="image/png" />
         <ThemeScript />
       </head>
       <body className="min-h-full flex flex-col bg-background text-foreground transition-colors duration-200">

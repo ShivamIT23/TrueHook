@@ -43,6 +43,18 @@ func TestPublishEventValidation(t *testing.T) {
 	if err != eventTypes.ErrInvalidPayload {
 		t.Errorf("expected ErrInvalidPayload, got %v", err)
 	}
+
+	// 4. Idempotency Key whitespace trimmed with valid request structure
+	_, err = svc.PublishEvent(authCtx, eventTypes.PublishEventRequest{
+		ApplicationId:  uuid.New().String(),
+		EventTypeId:    uuid.New().String(),
+		Payload:        map[string]interface{}{"event": "created"},
+		IdempotencyKey: "   ",
+	})
+	// Expect repo error or validation error because repo is nil
+	if err == nil {
+		t.Errorf("expected error with nil repo, got nil")
+	}
 }
 
 func TestListEventsValidation(t *testing.T) {

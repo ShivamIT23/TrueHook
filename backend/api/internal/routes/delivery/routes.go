@@ -16,6 +16,8 @@ func DeliveryRoutes(mux *http.ServeMux, handler *handlers.Handler, jwtSecret str
 	auth := TrueHookMiddleware.RequireAuth(jwtSecret)
 
 	// Standard versioned routes
+	mux.Handle("GET /api/v1/application/{application_id}/stats", auth(http.HandlerFunc(handler.GetApplicationStatsHandler)))
+	mux.Handle("GET /api/v1/application/{application_id}/endpoints/{endpoint_id}/stats", auth(http.HandlerFunc(handler.GetEndpointStatsHandler)))
 	mux.Handle("GET /api/v1/application/{application_id}/deliveries", auth(http.HandlerFunc(handler.ListDeliveriesHandler)))
 	mux.Handle("GET /api/v1/application/{application_id}/deliveries/{delivery_id}", auth(http.HandlerFunc(handler.GetDeliveryHandler)))
 	mux.Handle("POST /api/v1/application/{application_id}/deliveries/{delivery_id}/replay", auth(http.HandlerFunc(handler.ReplayDeliveryHandler)))
@@ -24,6 +26,8 @@ func DeliveryRoutes(mux *http.ServeMux, handler *handlers.Handler, jwtSecret str
 	mux.Handle("POST /api/v1/application/{application_id}/deliveries/{delivery_id}/attempts", auth(http.HandlerFunc(handler.CreateAttemptHandler)))
 
 	// Convenience unversioned routes
+	mux.Handle("GET /application/{application_id}/stats", auth(http.HandlerFunc(handler.GetApplicationStatsHandler)))
+	mux.Handle("GET /application/{application_id}/endpoints/{endpoint_id}/stats", auth(http.HandlerFunc(handler.GetEndpointStatsHandler)))
 	mux.Handle("GET /application/{application_id}/deliveries", auth(http.HandlerFunc(handler.ListDeliveriesHandler)))
 	mux.Handle("GET /application/{application_id}/deliveries/{delivery_id}", auth(http.HandlerFunc(handler.GetDeliveryHandler)))
 	mux.Handle("POST /application/{application_id}/deliveries/{delivery_id}/replay", auth(http.HandlerFunc(handler.ReplayDeliveryHandler)))

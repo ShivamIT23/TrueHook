@@ -1,13 +1,8 @@
-"use server";
-
-import { revalidatePath } from "next/cache";
 import { getAuthToken } from "@/lib/session";
-import type { DeliveryItem, DeliveryDetail, DeliveryAttemptItem } from "@/modules/deliveries/types";
+import type { DeliveryItem, DeliveryDetail, DeliveryAttemptItem } from "@/types";
 
-const BACKEND_URL =
-  process.env.NEXT_BACKEND_URL ||
-  process.env.BACKEND_API_URL ||
-  "http://localhost:5000";
+const revalidatePath = (_path: string) => {};
+const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || "";
 
 interface BackendResponse<T = unknown> {
   status: boolean;
@@ -39,7 +34,9 @@ export async function getDeliveriesAction(
   if (!applicationId) return { deliveries: [], total: 0 };
 
   const token = await getAuthToken();
-  if (!token) return { deliveries: [], total: 0 };
+  if (!token) {
+    throw new Error("Authentication required");
+  }
 
   let query = `limit=${limit}&offset=${offset}`;
   if (endpointId) query += `&endpoint_id=${encodeURIComponent(endpointId)}`;

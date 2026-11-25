@@ -13,6 +13,7 @@ import (
 
 	"github.com/ShivamIT23/TrueHook/backend/api/internal/config"
 	TureHookMiddleware "github.com/ShivamIT23/TrueHook/backend/api/internal/middleware"
+	"github.com/ShivamIT23/TrueHook/backend/packages/ratelimit"
 )
 
 type Server struct {
@@ -21,8 +22,21 @@ type Server struct {
 }
 
 // New constructs a production-ready HTTP server with timeout protection and middleware.
-func New(cfg *config.Config, handler http.Handler) *Server {
-	chain := TureHookMiddleware.Logger(TureHookMiddleware.Recovery(TureHookMiddleware.CORS(cfg.AllowedOrigins)(handler)))
+func New(cfg *config.Config, handler http.Handler, limiter *ratelimit.Limiter) *Server {
+	activeHandler := handler
+	if limiter != nil {
+		activeHandler = TureHookMiddleware.RateLimit(limiter, 100)(handler)
+	}
+
+	chain := TureHookMiddleware.RequestID(
+		TureHookMiddleware.SecurityHeaders(cfg.GoProd)(
+			TureHookMiddleware.Logger(
+				TureHookMiddleware.Recovery(
+					TureHookMiddleware.CORS(cfg.AllowedOrigins)(activeHandler),
+				),
+			),
+		),
+	)
 
 	return &Server{
 		cfg: cfg,

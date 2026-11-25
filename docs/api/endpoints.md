@@ -185,6 +185,25 @@
 - **Headers**: `Authorization: Bearer <jwt-token>`
 - **Response**: `200 OK`
 
+### Rotate Endpoint Secret
+- **Path**: `POST /api/v1/application/{application_id}/endpoint/{endpoint_id}/rotate-secret` (or `/application/{application_id}/endpoint/{endpoint_id}/rotate-secret`)
+- **Headers**: `Authorization: Bearer <jwt-token>`
+- **Response**: `200 OK`
+  ```json
+  {
+    "status": 200,
+    "message": "Endpoint secret rotated successfully",
+    "data": {
+      "id": "uuid",
+      "application_id": "uuid",
+      "url": "https://example.com/webhook",
+      "secret_encrypted": "whsec_newly_generated_secret",
+      "enabled": true,
+      "created_at": "2026-11-09T22:00:00Z"
+    }
+  }
+  ```
+
 
 ---
 

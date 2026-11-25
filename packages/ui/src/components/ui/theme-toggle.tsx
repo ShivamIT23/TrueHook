@@ -2,14 +2,15 @@
 
 import { Moon, Sun } from "lucide-react";
 import * as React from "react";
-import { cn } from "cn";
+import { cn } from "../../lib/utils";
+import { Button } from "./button";
 
 export type Theme = "light" | "dark";
 
 interface ThemeContextType {
   theme: Theme;
-  setTheme: (theme: Theme) => void;
-  toggleTheme: () => void;
+  setTheme: (theme: Theme, event?: React.MouseEvent | MouseEvent) => void;
+  toggleTheme: (event?: React.MouseEvent | MouseEvent) => void;
   mounted: boolean;
 }
 
@@ -17,9 +18,52 @@ const ThemeContext = React.createContext<ThemeContextType | undefined>(undefined
 
 const STORAGE_KEY = "truehook_theme";
 
+export const VIEW_TRANSITION_INK_STYLES = `
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-old(root) {
+  z-index: 1;
+}
+::view-transition-new(root) {
+  z-index: 999;
+  -webkit-mask-image: url('/ink.png');
+  mask-image: url('/ink.png');
+  -webkit-mask-size: 2500% 100%;
+  mask-size: 2500% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  animation: ink-reveal 0.85s steps(24) forwards;
+}
+@keyframes ink-reveal {
+  0% {
+    -webkit-mask-position: 0% 0%;
+    mask-position: 0% 0%;
+  }
+  100% {
+    -webkit-mask-position: 100% 0%;
+    mask-position: 100% 0%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-new(root) {
+    animation: none;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+}
+`;
+
 export function ThemeScript() {
   const scriptContent = `(function(){try{var t=localStorage.getItem("${STORAGE_KEY}");var d=window.matchMedia("(prefers-color-scheme: dark)").matches;var theme=t==="dark"||t==="light"?t:(d?"dark":"light");if(theme==="dark"){document.documentElement.classList.add("dark");}else{document.documentElement.classList.remove("dark");}}catch(e){}})()`;
-  return <script dangerouslySetInnerHTML={{ __html: scriptContent }} />;
+  return (
+    <>
+      <script dangerouslySetInnerHTML={{ __html: scriptContent }} />
+      <style dangerouslySetInnerHTML={{ __html: VIEW_TRANSITION_INK_STYLES }} />
+    </>
+  );
 }
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
@@ -29,10 +73,28 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   React.useEffect(() => {
     setMounted(true);
     try {
-      const isDark = document.documentElement.classList.contains("dark");
-      setThemeState(isDark ? "dark" : "light");
+      const savedTheme = localStorage.getItem(STORAGE_KEY) as Theme | null;
+      if (savedTheme === "dark" || savedTheme === "light") {
+        setThemeState(savedTheme);
+        if (savedTheme === "dark") {
+          document.documentElement.classList.add("dark");
+        } else {
+          document.documentElement.classList.remove("dark");
+        }
+      } else {
+        const isDark = document.documentElement.classList.contains("dark");
+        setThemeState(isDark ? "dark" : "light");
+      }
     } catch {
       // DOM access not available
+    }
+
+    // Preload ink transition sprite for instant playback on toggle
+    try {
+      const img = new Image();
+      img.src = "/ink.png";
+    } catch {
+      // Preload failed silently
     }
 
     const handleStorage = (e: StorageEvent) => {
@@ -60,12 +122,40 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const setThemeWithTransition = React.useCallback(
+    (nextTheme: Theme) => {
+      if (nextTheme === theme) return;
+
+      if (
+        typeof document === "undefined" ||
+        !("startViewTransition" in document) ||
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      ) {
+        applyTheme(nextTheme);
+        return;
+      }
+
+      (document as any).startViewTransition(() => {
+        applyTheme(nextTheme);
+      });
+    },
+    [theme, applyTheme]
+  );
+
   const toggleTheme = React.useCallback(() => {
-    applyTheme(theme === "dark" ? "light" : "dark");
-  }, [theme, applyTheme]);
+    setThemeWithTransition(theme === "dark" ? "light" : "dark");
+  }, [theme, setThemeWithTransition]);
 
   return (
-    <ThemeContext.Provider value={{ theme, setTheme: applyTheme, toggleTheme, mounted }}>
+    <ThemeContext.Provider
+      value={{
+        theme,
+        setTheme: setThemeWithTransition,
+        toggleTheme,
+        mounted,
+      }}
+    >
+      <style dangerouslySetInnerHTML={{ __html: VIEW_TRANSITION_INK_STYLES }} />
       {children}
     </ThemeContext.Provider>
   );
@@ -74,62 +164,74 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 export function useTheme() {
   const context = React.useContext(ThemeContext);
   if (!context) {
-    throw new Error("useTheme must be used within a ThemeProvider");
+    return {
+      theme: "light" as Theme,
+      setTheme: () => {},
+      toggleTheme: () => {},
+      mounted: true,
+    };
   }
   return context;
 }
 
-export interface ThemeToggleProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+export interface ThemeToggleProps extends React.ComponentProps<typeof Button> {
   showLabel?: boolean;
 }
 
 export function ThemeToggle({
   className,
   showLabel = false,
+  variant = "outline",
+  size,
+  onClick,
   ...props
 }: ThemeToggleProps) {
   const { theme, toggleTheme, mounted } = useTheme();
 
+  const resolvedSize = size ?? (showLabel ? "default" : "icon");
+
   if (!mounted) {
     return (
-      <button
+      <Button
         type="button"
+        variant={variant}
+        size={resolvedSize}
         disabled
         aria-hidden="true"
-        className={cn(
-          "inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-canvas text-muted-foreground opacity-60 shadow-2xs",
-          className
-        )}
+        className={cn("opacity-60", className)}
+        {...props}
       >
         <span className="h-4 w-4" />
-      </button>
+        {showLabel && <span className="truncate">Theme</span>}
+      </Button>
     );
   }
 
   const isDark = theme === "dark";
 
   return (
-    <button
+    <Button
       type="button"
-      onClick={toggleTheme}
+      variant={variant}
+      size={resolvedSize}
+      onClick={(e) => {
+        toggleTheme(e);
+        onClick?.(e);
+      }}
       data-sound="click"
       aria-label={isDark ? "Switch to light theme" : "Switch to dark theme"}
       title={isDark ? "Switch to light theme" : "Switch to dark theme"}
-      className={cn(
-        "inline-flex items-center justify-center gap-2 rounded-lg border border-border bg-canvas p-2 text-foreground shadow-2xs transition-all duration-200 hover:bg-secondary2 hover:text-primary active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer",
-        showLabel ? "h-9 px-3 text-xs font-medium" : "h-9 w-9",
-        className
-      )}
+      className={className}
       {...props}
     >
       {isDark ? (
-        <Sun className="h-4 w-4 shrink-0 transition-transform duration-200 hover:rotate-45 text-foreground" />
+        <Sun className="h-4 w-4 shrink-0 transition-transform duration-200 group-hover/button:rotate-45" />
       ) : (
-        <Moon className="h-4 w-4 shrink-0 transition-transform duration-200 hover:-rotate-12 text-foreground" />
+        <Moon className="h-4 w-4 shrink-0 transition-transform duration-200 group-hover/button:-rotate-12" />
       )}
       {showLabel && (
         <span className="truncate">{isDark ? "Light mode" : "Dark mode"}</span>
       )}
-    </button>
+    </Button>
   );
 }

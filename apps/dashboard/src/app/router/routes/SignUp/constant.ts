@@ -1,0 +1,15 @@
+export const SIGN_UP_CONSTANTS = {
+  title: "Create a TrueHook account",
+  subtitle: "Get started with your webhook infrastructure.",
+  nameLabel: "Full Name",
+  namePlaceholder: "Jane Developer",
+  emailLabel: "Work Email",
+  emailPlaceholder: "developer@yourcompany.com",
+  passwordLabel: "Password",
+  passwordPlaceholder: "At least 8 characters",
+  confirmPasswordLabel: "Confirm Password",
+  submitButtonText: "Create Account",
+  submittingText: "Creating account...",
+  signInPrompt: "Already have an account?",
+  signInLinkText: "Sign in",
+};

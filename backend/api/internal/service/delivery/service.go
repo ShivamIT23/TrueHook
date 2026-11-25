@@ -9,17 +9,20 @@ import (
 	TureHookMiddleware "github.com/ShivamIT23/TrueHook/backend/api/internal/middleware"
 	deliveryTypes "github.com/ShivamIT23/TrueHook/backend/api/internal/types/delivery"
 	"github.com/ShivamIT23/TrueHook/backend/packages/database/core"
+	customNats "github.com/ShivamIT23/TrueHook/backend/packages/nats"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type service struct {
-	repo *core.Queries
+	repo      *core.Queries
+	publisher customNats.DeliveryPublisher
 }
 
-func NewService(repo *core.Queries) deliveryTypes.Service {
+func NewService(repo *core.Queries, publisher customNats.DeliveryPublisher) deliveryTypes.Service {
 	return &service{
-		repo: repo,
+		repo:      repo,
+		publisher: publisher,
 	}
 }
 
@@ -288,6 +291,20 @@ func (s *service) ReplayDelivery(ctx context.Context, applicationId, deliveryId 
 		return nil, err
 	}
 
+	if s.publisher != nil {
+		var nextAttemptNum int32 = 1
+		if existing.Attempts.Valid {
+			nextAttemptNum = existing.Attempts.Int32 + 1
+		}
+		_ = s.publisher.PublishDelivery(ctx, customNats.DeliveryMessage{
+			DeliveryID:    core.PgUUIDToUUID(existing.ID).String(),
+			EventID:       core.PgUUIDToUUID(existing.EventID).String(),
+			EndpointID:    core.PgUUIDToUUID(existing.EndpointID).String(),
+			AttemptNumber: nextAttemptNum,
+			Timestamp:     time.Now().UTC(),
+		})
+	}
+
 	return s.GetDelivery(ctx, applicationId, deliveryId)
 }
 
@@ -447,4 +464,96 @@ func (s *service) GetAttempt(ctx context.Context, applicationId, deliveryId, att
 		DurationMs:     durMs,
 		CreatedAt:      core.TimestampToTime(a.CreatedAt),
 	}, nil
+}
+
+func (s *service) GetApplicationStats(ctx context.Context, applicationId string) (*deliveryTypes.DeliveryStatsResponse, error) {
+	user_id, ok := TureHookMiddleware.GetUserID(ctx)
+	if !ok {
+		return nil, deliveryTypes.ErrNotAuthorized
+	}
+	userId := core.UUIDTOPgUUID(user_id)
+
+	appID, err := core.StringToPGUUID(applicationId)
+	if err != nil {
+		return nil, deliveryTypes.ErrInvalidId
+	}
+
+	rows, err := s.repo.GetApplicationDeliveryStats(ctx, core.GetApplicationDeliveryStatsParams{
+		ID:     appID,
+		UserID: userId,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	res := &deliveryTypes.DeliveryStatsResponse{
+		ByStatus: make(map[string]int64),
+	}
+
+	for _, r := range rows {
+		res.TotalCount += r.Count
+		res.ByStatus[r.Status] = r.Count
+		switch r.Status {
+		case "success":
+			res.SuccessCount += r.Count
+		case "failed":
+			res.FailedCount += r.Count
+		case "pending":
+			res.PendingCount += r.Count
+		case "retrying":
+			res.RetryingCount += r.Count
+		}
+	}
+
+	if res.TotalCount > 0 {
+		res.SuccessRate = float64(res.SuccessCount) / float64(res.TotalCount) * 100
+	}
+
+	return res, nil
+}
+
+func (s *service) GetEndpointStats(ctx context.Context, applicationId, endpointId string) (*deliveryTypes.DeliveryStatsResponse, error) {
+	user_id, ok := TureHookMiddleware.GetUserID(ctx)
+	if !ok {
+		return nil, deliveryTypes.ErrNotAuthorized
+	}
+	userId := core.UUIDTOPgUUID(user_id)
+
+	epID, err := core.StringToPGUUID(endpointId)
+	if err != nil {
+		return nil, deliveryTypes.ErrInvalidId
+	}
+
+	rows, err := s.repo.GetEndpointDeliveryStats(ctx, core.GetEndpointDeliveryStatsParams{
+		ID:     epID,
+		UserID: userId,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	res := &deliveryTypes.DeliveryStatsResponse{
+		ByStatus: make(map[string]int64),
+	}
+
+	for _, r := range rows {
+		res.TotalCount += r.Count
+		res.ByStatus[r.Status] = r.Count
+		switch r.Status {
+		case "success":
+			res.SuccessCount += r.Count
+		case "failed":
+			res.FailedCount += r.Count
+		case "pending":
+			res.PendingCount += r.Count
+		case "retrying":
+			res.RetryingCount += r.Count
+		}
+	}
+
+	if res.TotalCount > 0 {
+		res.SuccessRate = float64(res.SuccessCount) / float64(res.TotalCount) * 100
+	}
+
+	return res, nil
 }

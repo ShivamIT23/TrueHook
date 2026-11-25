@@ -71,11 +71,12 @@ type EndpointEventType struct {
 }
 
 type Event struct {
-	ID            pgtype.UUID
-	ApplicationID pgtype.UUID
-	EventTypeID   pgtype.UUID
-	Payload       []byte
-	CreatedAt     pgtype.Timestamptz
+	ID             pgtype.UUID
+	ApplicationID  pgtype.UUID
+	EventTypeID    pgtype.UUID
+	Payload        []byte
+	IdempotencyKey pgtype.Text
+	CreatedAt      pgtype.Timestamptz
 }
 
 type EventType struct {

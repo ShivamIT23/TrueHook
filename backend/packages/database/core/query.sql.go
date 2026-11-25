@@ -34,6 +34,101 @@ func (q *Queries) AddEndpointEventType(ctx context.Context, arg AddEndpointEvent
 	return err
 }
 
+const claimPendingDeliveriesForRetry = `-- name: ClaimPendingDeliveriesForRetry :many
+
+WITH claimable AS (
+  SELECT deliv.id
+  FROM deliveries deliv
+  WHERE deliv.status = 'retrying'
+    AND deliv.next_attempt_at <= $1
+  ORDER BY deliv.next_attempt_at ASC
+  LIMIT $2
+  FOR UPDATE SKIP LOCKED
+)
+UPDATE deliveries d
+SET status = 'delivering'
+FROM claimable c
+WHERE d.id = c.id
+RETURNING d.id, d.event_id, d.endpoint_id, d.status, d.attempts
+`
+
+type ClaimPendingDeliveriesForRetryParams struct {
+	NextAttemptAt pgtype.Timestamptz
+	Limit         int32
+}
+
+type ClaimPendingDeliveriesForRetryRow struct {
+	ID         pgtype.UUID
+	EventID    pgtype.UUID
+	EndpointID pgtype.UUID
+	Status     string
+	Attempts   pgtype.Int4
+}
+
+// ============================================================================
+// Production Background Workers Queries
+// ============================================================================
+func (q *Queries) ClaimPendingDeliveriesForRetry(ctx context.Context, arg ClaimPendingDeliveriesForRetryParams) ([]ClaimPendingDeliveriesForRetryRow, error) {
+	rows, err := q.db.Query(ctx, claimPendingDeliveriesForRetry, arg.NextAttemptAt, arg.Limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ClaimPendingDeliveriesForRetryRow
+	for rows.Next() {
+		var i ClaimPendingDeliveriesForRetryRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.EventID,
+			&i.EndpointID,
+			&i.Status,
+			&i.Attempts,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const claimUnpublishedOutbox = `-- name: ClaimUnpublishedOutbox :many
+SELECT id, aggregate_id, event_type, payload, published_at, created_at FROM outbox
+WHERE published_at IS NULL
+ORDER BY created_at ASC
+LIMIT $1
+FOR UPDATE SKIP LOCKED
+`
+
+func (q *Queries) ClaimUnpublishedOutbox(ctx context.Context, limit int32) ([]Outbox, error) {
+	rows, err := q.db.Query(ctx, claimUnpublishedOutbox, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Outbox
+	for rows.Next() {
+		var i Outbox
+		if err := rows.Scan(
+			&i.ID,
+			&i.AggregateID,
+			&i.EventType,
+			&i.Payload,
+			&i.PublishedAt,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const countDeliveriesByApplicationId = `-- name: CountDeliveriesByApplicationId :one
 SELECT COUNT(*)
 FROM deliveries d
@@ -287,30 +382,37 @@ func (q *Queries) CreateEndpoints(ctx context.Context, arg CreateEndpointsParams
 const createEvent = `-- name: CreateEvent :one
 
 INSERT INTO events (
-  application_id, event_type_id, payload
+  application_id, event_type_id, payload, idempotency_key
 ) VALUES (
-  $1, $2, $3
+  $1, $2, $3, $4
 )
-RETURNING id, application_id, event_type_id, payload, created_at
+RETURNING id, application_id, event_type_id, payload, idempotency_key, created_at
 `
 
 type CreateEventParams struct {
-	ApplicationID pgtype.UUID
-	EventTypeID   pgtype.UUID
-	Payload       []byte
+	ApplicationID  pgtype.UUID
+	EventTypeID    pgtype.UUID
+	Payload        []byte
+	IdempotencyKey pgtype.Text
 }
 
 // ============================================================================
 // Events Queries
 // ============================================================================
 func (q *Queries) CreateEvent(ctx context.Context, arg CreateEventParams) (Event, error) {
-	row := q.db.QueryRow(ctx, createEvent, arg.ApplicationID, arg.EventTypeID, arg.Payload)
+	row := q.db.QueryRow(ctx, createEvent,
+		arg.ApplicationID,
+		arg.EventTypeID,
+		arg.Payload,
+		arg.IdempotencyKey,
+	)
 	var i Event
 	err := row.Scan(
 		&i.ID,
 		&i.ApplicationID,
 		&i.EventTypeID,
 		&i.Payload,
+		&i.IdempotencyKey,
 		&i.CreatedAt,
 	)
 	return i, err
@@ -719,6 +821,71 @@ func (q *Queries) DeleteUser(ctx context.Context, id pgtype.UUID) error {
 	return err
 }
 
+const disableEndpointByCircuitBreaker = `-- name: DisableEndpointByCircuitBreaker :exec
+UPDATE endpoints
+SET enabled = FALSE
+WHERE id = $1
+`
+
+func (q *Queries) DisableEndpointByCircuitBreaker(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, disableEndpointByCircuitBreaker, id)
+	return err
+}
+
+const findFailingEndpoints = `-- name: FindFailingEndpoints :many
+SELECT ep.id, ep.application_id, ep.url, COUNT(d.id)::int AS consecutive_failures
+FROM endpoints ep
+JOIN deliveries d ON d.endpoint_id = ep.id
+WHERE ep.enabled = TRUE
+  AND d.status = 'failed'
+  AND d.created_at >= $1
+  AND NOT EXISTS (
+    SELECT 1 FROM deliveries d2
+    WHERE d2.endpoint_id = ep.id
+      AND d2.status = 'success'
+      AND d2.created_at >= $1
+  )
+GROUP BY ep.id, ep.application_id, ep.url
+HAVING COUNT(d.id) >= $2::int
+`
+
+type FindFailingEndpointsParams struct {
+	CreatedAt   pgtype.Timestamptz
+	MinFailures int32
+}
+
+type FindFailingEndpointsRow struct {
+	ID                  pgtype.UUID
+	ApplicationID       pgtype.UUID
+	Url                 string
+	ConsecutiveFailures int32
+}
+
+func (q *Queries) FindFailingEndpoints(ctx context.Context, arg FindFailingEndpointsParams) ([]FindFailingEndpointsRow, error) {
+	rows, err := q.db.Query(ctx, findFailingEndpoints, arg.CreatedAt, arg.MinFailures)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []FindFailingEndpointsRow
+	for rows.Next() {
+		var i FindFailingEndpointsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ApplicationID,
+			&i.Url,
+			&i.ConsecutiveFailures,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getAPIById = `-- name: GetAPIById :one
 SELECT id, api_key, user_id, api_credits_used, created_at, updated_at FROM api
 WHERE id = $1 AND user_id = $2 LIMIT 1
@@ -879,6 +1046,47 @@ func (q *Queries) GetApplicationByName(ctx context.Context, arg GetApplicationBy
 	return i, err
 }
 
+const getApplicationDeliveryStats = `-- name: GetApplicationDeliveryStats :many
+SELECT 
+    d.status,
+    COUNT(*)::bigint AS count
+FROM deliveries d
+JOIN endpoints ep ON d.endpoint_id = ep.id
+JOIN applications a ON ep.application_id = a.id
+WHERE a.id = $1 AND a.user_id = $2
+GROUP BY d.status
+`
+
+type GetApplicationDeliveryStatsParams struct {
+	ID     pgtype.UUID
+	UserID pgtype.UUID
+}
+
+type GetApplicationDeliveryStatsRow struct {
+	Status string
+	Count  int64
+}
+
+func (q *Queries) GetApplicationDeliveryStats(ctx context.Context, arg GetApplicationDeliveryStatsParams) ([]GetApplicationDeliveryStatsRow, error) {
+	rows, err := q.db.Query(ctx, getApplicationDeliveryStats, arg.ID, arg.UserID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetApplicationDeliveryStatsRow
+	for rows.Next() {
+		var i GetApplicationDeliveryStatsRow
+		if err := rows.Scan(&i.Status, &i.Count); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getApplicationsByUserId = `-- name: GetApplicationsByUserId :many
 SELECT id, logo_url, user_id, name, description, created_at FROM applications
 WHERE user_id = $1
@@ -1032,6 +1240,97 @@ func (q *Queries) GetDeliveryById(ctx context.Context, arg GetDeliveryByIdParams
 	return i, err
 }
 
+const getDeliveryForExecution = `-- name: GetDeliveryForExecution :one
+SELECT 
+    d.id AS delivery_id,
+    d.status AS delivery_status,
+    d.attempts AS delivery_attempts,
+    e.id AS event_id,
+    e.payload AS event_payload,
+    et.name AS event_type_name,
+    ep.id AS endpoint_id,
+    ep.url AS endpoint_url,
+    ep.secret_encrypted AS endpoint_secret,
+    ep.enabled AS endpoint_enabled
+FROM deliveries d
+JOIN endpoints ep ON d.endpoint_id = ep.id
+JOIN events e ON d.event_id = e.id
+JOIN event_types et ON e.event_type_id = et.id
+WHERE d.id = $1 LIMIT 1
+`
+
+type GetDeliveryForExecutionRow struct {
+	DeliveryID       pgtype.UUID
+	DeliveryStatus   string
+	DeliveryAttempts pgtype.Int4
+	EventID          pgtype.UUID
+	EventPayload     []byte
+	EventTypeName    string
+	EndpointID       pgtype.UUID
+	EndpointUrl      string
+	EndpointSecret   string
+	EndpointEnabled  bool
+}
+
+func (q *Queries) GetDeliveryForExecution(ctx context.Context, id pgtype.UUID) (GetDeliveryForExecutionRow, error) {
+	row := q.db.QueryRow(ctx, getDeliveryForExecution, id)
+	var i GetDeliveryForExecutionRow
+	err := row.Scan(
+		&i.DeliveryID,
+		&i.DeliveryStatus,
+		&i.DeliveryAttempts,
+		&i.EventID,
+		&i.EventPayload,
+		&i.EventTypeName,
+		&i.EndpointID,
+		&i.EndpointUrl,
+		&i.EndpointSecret,
+		&i.EndpointEnabled,
+	)
+	return i, err
+}
+
+const getEndpointDeliveryStats = `-- name: GetEndpointDeliveryStats :many
+SELECT 
+    d.status,
+    COUNT(*)::bigint AS count
+FROM deliveries d
+JOIN endpoints ep ON d.endpoint_id = ep.id
+JOIN applications a ON ep.application_id = a.id
+WHERE ep.id = $1 AND a.user_id = $2
+GROUP BY d.status
+`
+
+type GetEndpointDeliveryStatsParams struct {
+	ID     pgtype.UUID
+	UserID pgtype.UUID
+}
+
+type GetEndpointDeliveryStatsRow struct {
+	Status string
+	Count  int64
+}
+
+func (q *Queries) GetEndpointDeliveryStats(ctx context.Context, arg GetEndpointDeliveryStatsParams) ([]GetEndpointDeliveryStatsRow, error) {
+	rows, err := q.db.Query(ctx, getEndpointDeliveryStats, arg.ID, arg.UserID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetEndpointDeliveryStatsRow
+	for rows.Next() {
+		var i GetEndpointDeliveryStatsRow
+		if err := rows.Scan(&i.Status, &i.Count); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getEndpointsByApplicationId = `-- name: GetEndpointsByApplicationId :many
 SELECT et.id, et.application_id, et.url, et.secret_encrypted, et.enabled, et.created_at
 FROM endpoints et
@@ -1181,7 +1480,7 @@ func (q *Queries) GetEndpointsForEventDelivery(ctx context.Context, arg GetEndpo
 }
 
 const getEventById = `-- name: GetEventById :one
-SELECT e.id, e.application_id, e.event_type_id, e.payload, e.created_at, et.name AS event_type_name
+SELECT e.id, e.application_id, e.event_type_id, e.payload, e.idempotency_key, e.created_at, et.name AS event_type_name
 FROM events e
 JOIN applications a ON e.application_id = a.id
 JOIN event_types et ON e.event_type_id = et.id
@@ -1195,12 +1494,13 @@ type GetEventByIdParams struct {
 }
 
 type GetEventByIdRow struct {
-	ID            pgtype.UUID
-	ApplicationID pgtype.UUID
-	EventTypeID   pgtype.UUID
-	Payload       []byte
-	CreatedAt     pgtype.Timestamptz
-	EventTypeName string
+	ID             pgtype.UUID
+	ApplicationID  pgtype.UUID
+	EventTypeID    pgtype.UUID
+	Payload        []byte
+	IdempotencyKey pgtype.Text
+	CreatedAt      pgtype.Timestamptz
+	EventTypeName  string
 }
 
 func (q *Queries) GetEventById(ctx context.Context, arg GetEventByIdParams) (GetEventByIdRow, error) {
@@ -1211,6 +1511,47 @@ func (q *Queries) GetEventById(ctx context.Context, arg GetEventByIdParams) (Get
 		&i.ApplicationID,
 		&i.EventTypeID,
 		&i.Payload,
+		&i.IdempotencyKey,
+		&i.CreatedAt,
+		&i.EventTypeName,
+	)
+	return i, err
+}
+
+const getEventByIdempotencyKey = `-- name: GetEventByIdempotencyKey :one
+SELECT e.id, e.application_id, e.event_type_id, e.payload, e.idempotency_key, e.created_at, et.name AS event_type_name
+FROM events e
+JOIN applications a ON e.application_id = a.id
+JOIN event_types et ON e.event_type_id = et.id
+WHERE e.application_id = $1 AND e.idempotency_key = $2 AND a.user_id = $3
+LIMIT 1
+`
+
+type GetEventByIdempotencyKeyParams struct {
+	ApplicationID  pgtype.UUID
+	IdempotencyKey pgtype.Text
+	UserID         pgtype.UUID
+}
+
+type GetEventByIdempotencyKeyRow struct {
+	ID             pgtype.UUID
+	ApplicationID  pgtype.UUID
+	EventTypeID    pgtype.UUID
+	Payload        []byte
+	IdempotencyKey pgtype.Text
+	CreatedAt      pgtype.Timestamptz
+	EventTypeName  string
+}
+
+func (q *Queries) GetEventByIdempotencyKey(ctx context.Context, arg GetEventByIdempotencyKeyParams) (GetEventByIdempotencyKeyRow, error) {
+	row := q.db.QueryRow(ctx, getEventByIdempotencyKey, arg.ApplicationID, arg.IdempotencyKey, arg.UserID)
+	var i GetEventByIdempotencyKeyRow
+	err := row.Scan(
+		&i.ID,
+		&i.ApplicationID,
+		&i.EventTypeID,
+		&i.Payload,
+		&i.IdempotencyKey,
 		&i.CreatedAt,
 		&i.EventTypeName,
 	)
@@ -1773,7 +2114,7 @@ func (q *Queries) ListEventTypes(ctx context.Context) ([]EventType, error) {
 }
 
 const listEventsByApplicationId = `-- name: ListEventsByApplicationId :many
-SELECT e.id, e.application_id, e.event_type_id, e.payload, e.created_at, et.name AS event_type_name
+SELECT e.id, e.application_id, e.event_type_id, e.payload, e.idempotency_key, e.created_at, et.name AS event_type_name
 FROM events e
 JOIN applications a ON e.application_id = a.id
 JOIN event_types et ON e.event_type_id = et.id
@@ -1790,12 +2131,13 @@ type ListEventsByApplicationIdParams struct {
 }
 
 type ListEventsByApplicationIdRow struct {
-	ID            pgtype.UUID
-	ApplicationID pgtype.UUID
-	EventTypeID   pgtype.UUID
-	Payload       []byte
-	CreatedAt     pgtype.Timestamptz
-	EventTypeName string
+	ID             pgtype.UUID
+	ApplicationID  pgtype.UUID
+	EventTypeID    pgtype.UUID
+	Payload        []byte
+	IdempotencyKey pgtype.Text
+	CreatedAt      pgtype.Timestamptz
+	EventTypeName  string
 }
 
 func (q *Queries) ListEventsByApplicationId(ctx context.Context, arg ListEventsByApplicationIdParams) ([]ListEventsByApplicationIdRow, error) {
@@ -1817,6 +2159,7 @@ func (q *Queries) ListEventsByApplicationId(ctx context.Context, arg ListEventsB
 			&i.ApplicationID,
 			&i.EventTypeID,
 			&i.Payload,
+			&i.IdempotencyKey,
 			&i.CreatedAt,
 			&i.EventTypeName,
 		); err != nil {
@@ -1856,6 +2199,33 @@ func (q *Queries) ListOutboxByAggregateId(ctx context.Context, aggregateID pgtyp
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPendingDeliveriesForRetry = `-- name: ListPendingDeliveriesForRetry :many
+SELECT id FROM deliveries
+WHERE status = 'retrying' AND next_attempt_at <= NOW()
+ORDER BY next_attempt_at ASC
+LIMIT $1
+`
+
+func (q *Queries) ListPendingDeliveriesForRetry(ctx context.Context, limit int32) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, listPendingDeliveriesForRetry, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []pgtype.UUID
+	for rows.Next() {
+		var id pgtype.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -2017,6 +2387,58 @@ func (q *Queries) MarkOutboxAsPublished(ctx context.Context, arg MarkOutboxAsPub
 		&i.CreatedAt,
 	)
 	return i, err
+}
+
+const pruneOldDeliveryAttempts = `-- name: PruneOldDeliveryAttempts :execrows
+DELETE FROM delivery_attempts
+WHERE created_at < $1
+`
+
+func (q *Queries) PruneOldDeliveryAttempts(ctx context.Context, createdAt pgtype.Timestamptz) (int64, error) {
+	result, err := q.db.Exec(ctx, pruneOldDeliveryAttempts, createdAt)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const pruneOldOutbox = `-- name: PruneOldOutbox :execrows
+DELETE FROM outbox
+WHERE published_at IS NOT NULL AND published_at < $1
+`
+
+func (q *Queries) PruneOldOutbox(ctx context.Context, publishedAt pgtype.Timestamptz) (int64, error) {
+	result, err := q.db.Exec(ctx, pruneOldOutbox, publishedAt)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const pruneOldProcessedMessages = `-- name: PruneOldProcessedMessages :execrows
+DELETE FROM processed_messages
+WHERE processed_at < $1
+`
+
+func (q *Queries) PruneOldProcessedMessages(ctx context.Context, processedAt pgtype.Timestamptz) (int64, error) {
+	result, err := q.db.Exec(ctx, pruneOldProcessedMessages, processedAt)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const pruneOldProcessedWebhooks = `-- name: PruneOldProcessedWebhooks :execrows
+DELETE FROM processed_webhooks
+WHERE processed_at < $1
+`
+
+func (q *Queries) PruneOldProcessedWebhooks(ctx context.Context, processedAt pgtype.Timestamptz) (int64, error) {
+	result, err := q.db.Exec(ctx, pruneOldProcessedWebhooks, processedAt)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const regenerateAPIKey = `-- name: RegenerateAPIKey :one

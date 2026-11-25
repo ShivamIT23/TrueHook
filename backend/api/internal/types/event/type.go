@@ -15,7 +15,9 @@ type EventResponse struct {
 	EventTypeID     uuid.UUID              `json:"event_type_id"`
 	EventTypeName   string                 `json:"event_type_name"`
 	Payload         map[string]interface{} `json:"payload"`
+	IdempotencyKey  *string                `json:"idempotency_key,omitempty"`
 	DeliveriesCount int                    `json:"deliveries_count,omitempty"`
+	IsReplay        bool                   `json:"is_replay,omitempty"`
 	CreatedAt       time.Time              `json:"created_at"`
 }
 
@@ -45,9 +47,10 @@ type EventsListResponse struct {
 
 // PublishEventRequest represents the incoming JSON body to publish an event.
 type PublishEventRequest struct {
-	ApplicationId string                 `json:"application_id"`
-	EventTypeId   string                 `json:"event_type_id"`
-	Payload       map[string]interface{} `json:"payload"`
+	ApplicationId  string                 `json:"application_id"`
+	EventTypeId    string                 `json:"event_type_id"`
+	Payload        map[string]interface{} `json:"payload"`
+	IdempotencyKey string                 `json:"idempotency_key,omitempty"`
 }
 
 type Service interface {

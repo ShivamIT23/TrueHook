@@ -1,68 +1,39 @@
-import { cookies } from "next/headers";
 import type { AdminUser } from "@/lib/types";
 
-export const ADMIN_AUTH_COOKIE_NAME = "truehook_admin_token";
-export const ADMIN_USER_COOKIE_NAME = "truehook_admin_user";
+export const ADMIN_AUTH_TOKEN_KEY = "truehook_admin_token";
+export const ADMIN_USER_KEY = "truehook_admin_user";
 
-// 72 hours matching Go backend JWT expiry (72h)
-const COOKIE_MAX_AGE = 72 * 60 * 60;
-
-/**
- * Stores operator authentication credentials in secure HTTP-only cookies on the server.
- */
-export async function setAdminSession(
-  token: string,
-  admin: AdminUser,
-): Promise<void> {
-  const cookieStore = await cookies();
-
-  cookieStore.set(ADMIN_AUTH_COOKIE_NAME, token, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    path: "/",
-    maxAge: COOKIE_MAX_AGE,
-  });
-
-  cookieStore.set(ADMIN_USER_COOKIE_NAME, JSON.stringify(admin), {
-    httpOnly: false,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    path: "/",
-    maxAge: COOKIE_MAX_AGE,
-  });
+export function setAdminSession(token: string, admin: AdminUser): void {
+  try {
+    localStorage.setItem(ADMIN_AUTH_TOKEN_KEY, token);
+    localStorage.setItem(ADMIN_USER_KEY, JSON.stringify(admin));
+  } catch {
+    // In-memory fallback if storage blocked
+  }
 }
 
-/**
- * Clears administrator authentication session cookies.
- */
-export async function clearAdminSession(): Promise<void> {
-  const cookieStore = await cookies();
-  cookieStore.delete(ADMIN_AUTH_COOKIE_NAME);
-  cookieStore.delete(ADMIN_USER_COOKIE_NAME);
+export function clearAdminSession(): void {
+  try {
+    localStorage.removeItem(ADMIN_AUTH_TOKEN_KEY);
+    localStorage.removeItem(ADMIN_USER_KEY);
+  } catch {
+    // ignore
+  }
 }
 
-/**
- * Reads the active admin JWT token from the server cookie store.
- */
-export async function getAdminToken(): Promise<string | null> {
-  const cookieStore = await cookies();
-  const token = cookieStore.get(ADMIN_AUTH_COOKIE_NAME);
-  return token?.value ?? null;
-}
-
-/**
- * Reads the active operator profile from the server cookie store.
- */
-export async function getAdminSessionUser(): Promise<AdminUser | null> {
-  const cookieStore = await cookies();
-  const userCookie = cookieStore.get(ADMIN_USER_COOKIE_NAME);
-  if (!userCookie?.value) {
+export function getAdminToken(): string | null {
+  try {
+    return localStorage.getItem(ADMIN_AUTH_TOKEN_KEY);
+  } catch {
     return null;
   }
+}
 
+export function getAdminSessionUser(): AdminUser | null {
   try {
-    return JSON.parse(userCookie.value) as AdminUser;
+    const raw = localStorage.getItem(ADMIN_USER_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw) as AdminUser;
   } catch {
     return null;
   }

@@ -38,6 +38,11 @@ func (h *Handler) PublishEventHandler(w http.ResponseWriter, r *http.Request) {
 
 	req.ApplicationId = applicationId
 
+	// Support Idempotency-Key from HTTP header if provided
+	if headerKey := r.Header.Get("Idempotency-Key"); headerKey != "" {
+		req.IdempotencyKey = headerKey
+	}
+
 	eventResp, err := h.service.PublishEvent(r.Context(), req)
 	if err != nil {
 		switch {
@@ -54,6 +59,12 @@ func (h *Handler) PublishEventHandler(w http.ResponseWriter, r *http.Request) {
 		default:
 			response.Fail(w, http.StatusInternalServerError, err.Error(), nil, "INTERNAL_ERROR")
 		}
+		return
+	}
+
+	if eventResp != nil && eventResp.IsReplay {
+		w.Header().Set("Idempotent-Replay", "true")
+		response.Success(w, http.StatusOK, "Event retrieved via idempotency key (replay)", eventResp)
 		return
 	}
 

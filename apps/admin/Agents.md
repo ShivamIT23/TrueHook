@@ -7,7 +7,7 @@ The internal administration console exclusively for TrueHook company operators. 
 ## 1. Applicable Skills
 
 - **`frontend-components`** (`.agents/skills/frontend-components/SKILL.md`): Component composition, strictly-typed props, keeping route shells thin, updating component catalogs.
-- **`frontend-design`** (`.agents/skills/frontend-design/SKILL.md`): Clean high contrast, operator-centric minimalist layout using `#111111` obsidian canvas, `#F3EEE3` cream typography/borders, and `#D9541E` terracotta accent.
+- **`frontend-design`** (`.agents/skills/frontend-design/SKILL.md`): Clean high contrast, operator-centric minimalist layout using `#010412` obsidian canvas, `#F3EEE3` cream typography/borders, and `#D9541E` terracotta accent.
 - **`security-review`** (`.agents/skills/security-review/SKILL.md`): Strict operator authorization via HTTP-only JWT cookies, constant-time bcrypt password comparison, zero credential leakage.
 - **`testing`** (`.agents/skills/testing/SKILL.md`): Admin authentication flows, operator permission boundaries, UI error states.
 
@@ -41,7 +41,7 @@ apps/admin/src/
 │   ├── background/
 │   │   └── BackgroundSVG.tsx # Subtle dark wave backdrop for auth
 │   ├── layout/
-│   │   └── AdminHeader.tsx   # Operator navbar, badge, and signout action
+│   │   └── AdminHeader.tsx   # Operator navbar, badge, theme toggle, and signout action
 │   └── ui/                   # Used UI adapters re-exported from @truehook/ui
 │       ├── badge.tsx
 │       ├── button.tsx
@@ -52,6 +52,7 @@ apps/admin/src/
 │       ├── separator.tsx
 │       ├── sound.tsx
 │       ├── table.tsx
+│       ├── theme-toggle.tsx
 │       └── toast.tsx
 │
 ├── lib/                      # Session and domain types
@@ -75,6 +76,6 @@ apps/admin/src/
 
 ## 4. Design & Aesthetic Rules
 
-- **Strict Color Scheme**: `#111111` obsidian background, `#F3EEE3` cream text and borders, `#D9541E` terracotta primary accent.
+- **Strict Color Scheme**: `#010412` obsidian background, `#F3EEE3` cream text and borders, `#D9541E` terracotta primary accent.
 - **Dense, Utilitarian Aesthetic**: High information density, clear tabular views for tenant monitoring, unambiguous status indicators.
 - **Documentation**: Document any new admin page in `docs/frontend/pages.md` and components in `docs/frontend/components.md`.

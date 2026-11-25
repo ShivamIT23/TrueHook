@@ -1,9 +1,6 @@
-"use client";
-
 import {
   Activity,
   ChevronLeft,
-  ChevronRight,
   Layers,
   LayoutDashboard,
   Radio,
@@ -11,10 +8,12 @@ import {
   Webhook,
   X,
 } from "lucide-react";
-import Image from "next/image";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { Link, useLocation } from "react-router-dom";
 import type { ElementType } from "react";
+import { XButton } from "@/components/ui/x-button";
+import { Button } from "@/components/ui/button";
+import { CustomTabButton } from "@/components/ui/custom-tab-buttons";
+import { TrueHookLogo } from "@/components/common/TrueHookLogo";
 
 export interface NavLinkItem {
   title: string;
@@ -37,16 +36,6 @@ export const defaultNavLinks: NavLinkItem[] = [
     icon: LayoutDashboard,
   },
   {
-    title: "Applications",
-    path: "/applications",
-    icon: Layers,
-  },
-  {
-    title: "Event Types",
-    path: "/event-type",
-    icon: Radio,
-  },
-  {
     title: "Endpoints",
     path: "/endpoints",
     icon: Webhook,
@@ -54,11 +43,16 @@ export const defaultNavLinks: NavLinkItem[] = [
   {
     title: "Events",
     path: "/events",
-    icon: Send,
+    icon: Radio,
   },
   {
     title: "Deliveries",
     path: "/deliveries",
+    icon: Send,
+  },
+  {
+    title: "Event Types",
+    path: "/event-type",
     icon: Activity,
   },
 ];
@@ -70,173 +64,154 @@ export function Sidebar({
   setIsDesktopCollapsed,
   navLinks = defaultNavLinks,
 }: SidebarProps) {
-  const pathname = usePathname();
-
-  const handleNavClick = () => {
-    if (isMobileOpen) {
-      setIsMobileOpen(false);
-    }
-  };
+  const location = useLocation();
+  const pathname = location.pathname;
 
   return (
-    <aside
-      className={`fixed overflow-y-auto sidebar-scrollbar inset-y-0 left-0 z-50 shrink-0 bg-[#F3EEE3] dark:bg-[#111111] text-[#111111] dark:text-[#F3EEE3] border-r border-[#111111]/15 dark:border-[#F3EEE3]/15 transition-all duration-300 ease-in-out md:static md:inset-auto md:translate-x-0 ${
-        isMobileOpen ? "translate-x-0" : "-translate-x-full"
-      } ${isDesktopCollapsed ? "md:w-16 w-60" : "w-60"}`}
-    >
-      <div className="min-h-full flex flex-col justify-between">
-        <div>
-          {/* Sidebar Header */}
-          <div className="px-3 py-2 flex items-center justify-center h-16 border-b border-[#111111]/10 dark:border-[#F3EEE3]/15">
-            {isDesktopCollapsed ? (
-              <button
-                type="button"
-                onClick={() => setIsDesktopCollapsed(false)}
-                className="hidden md:flex h-9 w-9 rounded-lg items-center justify-center shadow-xs cursor-pointer hover:bg-[#111111]/10 dark:hover:bg-[#F3EEE3]/10 transition-colors"
-                title="Expand sidebar"
-              >
-                <Image
-                  src="/small-logo-black.png"
-                  alt="TrueHook Logo"
-                  width={280}
-                  height={100}
-                  priority
-                  className="h-8 w-auto object-contain transition-transform duration-300 group-hover:scale-105 dark:hidden"
-                />
-                <Image
-                  src="/small-logo-white.png"
-                  alt="TrueHook Logo"
-                  width={280}
-                  height={100}
-                  priority
-                  className="h-8 w-auto object-contain transition-transform duration-300 group-hover:scale-105 hidden dark:block"
-                />
-              </button>
-            ) : null}
+    <>
+      {/* Mobile Backdrop Overlay */}
+      {isMobileOpen && (
+        <div
+          role="button"
+          tabIndex={0}
+          aria-label="Close sidebar backdrop"
+          className="fixed inset-0 z-40 bg-black/60 backdrop-blur-xs md:hidden"
+          onClick={() => setIsMobileOpen(false)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              setIsMobileOpen(false);
+            }
+          }}
+        />
+      )}
 
-            <div
-              className={
-                isDesktopCollapsed
-                  ? "md:hidden flex items-center justify-between w-full px-1"
-                  : "flex items-center justify-between w-full px-1"
-              }
+      {/* Main Sidebar Aside - Always Dark Mode */}
+      <aside
+        className={`dark fixed top-0 bottom-0 left-0 z-50 flex h-full max-h-screen md:h-screen shrink-0 flex-col overflow-hidden border-r border-[#F3EEE3]/15 bg-[#010412] text-[#F3EEE3] transition-all duration-300 ease-in-out md:static ${isMobileOpen
+          ? "translate-x-0"
+          : "-translate-x-full md:translate-x-0"
+          } ${isDesktopCollapsed ? "md:w-16 w-60" : "w-60"}`}
+      >
+        {/* Sidebar Header / Logo - Fixed Top */}
+        <div
+          className={`flex h-14 shrink-0 items-center border-b border-[#F3EEE3]/15 bg-[#010412] ${
+            isDesktopCollapsed ? "md:justify-center md:px-2 justify-between px-4" : "justify-between px-4"
+          }`}
+        >
+          {/* Expanded Desktop View / Mobile Drawer Header */}
+          <div className={`items-center justify-between w-full ${isDesktopCollapsed ? "hidden md:hidden" : "flex"}`}>
+            <Link
+              to="/dashboard"
+              className="flex items-center gap-2.5 overflow-hidden group cursor-pointer"
             >
-              <Link href="/dashboard" className="flex items-center gap-2 group">
-                {/* Light mode: logo1.png */}
-                <Image
-                  src="/logo1.png"
-                  alt="TrueHook Logo"
-                  width={280}
-                  height={100}
-                  priority
-                  className="h-8 w-auto object-contain transition-transform duration-300 group-hover:scale-105 dark:hidden"
-                />
-                {/* Dark mode: white mark + text */}
-                <div className="hidden dark:flex items-center gap-2">
-                  <Image
-                    src="/small-logo-white.png"
-                    alt="TrueHook Logo"
-                    width={32}
-                    height={32}
-                    priority
-                    className="h-7 w-7 object-contain transition-transform duration-300 group-hover:scale-105"
-                  />
-                  <span className="text-base font-bold tracking-tight text-[#F3EEE3] font-sans">
-                    TrueHook
-                  </span>
-                </div>
-              </Link>
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  className="hidden md:flex text-[#111111]/60 hover:text-[#111111] dark:text-[#F3EEE3]/60 dark:hover:text-[#F3EEE3] p-1.5 rounded-lg hover:bg-[#111111]/10 dark:hover:bg-[#F3EEE3]/10 transition-colors cursor-pointer"
-                  onClick={() => setIsDesktopCollapsed(true)}
-                  title="Collapse sidebar"
-                >
-                  <ChevronLeft size={18} />
-                </button>
-                <button
-                  type="button"
-                  className="md:hidden text-[#111111]/60 hover:text-[#111111] dark:text-[#F3EEE3]/60 dark:hover:text-[#F3EEE3] ml-1 p-1.5 rounded-lg hover:bg-[#111111]/10 dark:hover:bg-[#F3EEE3]/10 cursor-pointer"
-                  onClick={() => setIsMobileOpen(false)}
-                  title="Close sidebar"
-                >
-                  <X size={20} />
-                </button>
-              </div>
+              <TrueHookLogo theme="dark" />
+            </Link>
+
+            {/* Desktop Collapse Button with Color & Background Switch on Hover */}
+            <button
+              type="button"
+              onClick={() => setIsDesktopCollapsed(true)}
+              className="hidden md:flex h-8 w-8 items-center justify-center rounded-none border border-[#F3EEE3]/20 bg-[#010412] text-[#F3EEE3] hover:bg-[#F3EEE3] hover:text-[#010412] hover:border-[#F3EEE3] transition-all duration-200 hover:scale-105 active:scale-95 cursor-pointer shadow-2xs"
+              title="Collapse sidebar"
+              aria-label="Collapse sidebar"
+            >
+              <ChevronLeft size={16} />
+            </button>
+
+            {/* Mobile Close Button */}
+            <div className="md:hidden">
+              <XButton
+                width={28}
+                height={28}
+                onClick={() => setIsMobileOpen(false)}
+                aria-label="Close sidebar"
+                mainColor="#F3EEE3"
+                secondaryColor="#010412"
+              >
+                <X size={16} />
+              </XButton>
             </div>
           </div>
 
-          {/* Sidebar Navigation */}
+          {/* Collapsed Desktop View: small-logo-white button that uncollapses on click */}
+          {isDesktopCollapsed && (
+            <>
+              <button
+                type="button"
+                onClick={() => setIsDesktopCollapsed(false)}
+                className="group hidden md:flex h-9 w-9 items-center justify-center rounded-none border border-[#F3EEE3]/20 bg-[#010412] hover:bg-[#181818] hover:border-primary transition-all duration-200 hover:scale-105 active:scale-95 cursor-pointer shadow-2xs"
+                title="Click to expand sidebar"
+                aria-label="Expand sidebar"
+              >
+                <img
+                  src="/small-logo-white.png"
+                  alt="TrueHook Logo - Expand sidebar"
+                  width={24}
+                  height={24}
+                  className="h-6 w-auto object-contain transition-transform duration-200 group-hover:scale-110"
+                />
+              </button>
+
+              {/* Mobile Drawer fallback when desktop is collapsed but mobile is open */}
+              <div className="flex md:hidden items-center justify-between w-full">
+                <Link to="/dashboard" className="flex items-center gap-2.5">
+                  <TrueHookLogo theme="dark" />
+                </Link>
+                <XButton
+                  width={28}
+                  height={28}
+                  onClick={() => setIsMobileOpen(false)}
+                  aria-label="Close sidebar"
+                  mainColor="#F3EEE3"
+                  secondaryColor="#010412"
+                >
+                  <X size={16} />
+                </XButton>
+              </div>
+            </>
+          )}
+        </div>
+
+        {/* Scrollable Navigation ("Remaining Section" - Separate scrollbar only for this section when overflow) */}
+        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden sidebar-scrollbar">
           <nav
-            className={`pt-4 space-y-1 ${
+            className={`py-4 space-y-1 ${
               isDesktopCollapsed ? "md:px-2 px-2" : "px-3"
             }`}
           >
-            {navLinks.map((link) => {
+            {navLinks.map((item) => {
               const isActive =
-                pathname === link.path ||
-                (link.path !== "/dashboard" &&
-                  pathname?.startsWith(`${link.path}/`));
-              const Icon = link.icon;
+                pathname === item.path ||
+                (item.path !== "/dashboard" &&
+                  pathname?.startsWith(`${item.path}/`));
+
               return (
-                <Link
-                  key={link.path}
-                  href={link.path}
-                  onClick={handleNavClick}
-                  title={link.title}
-                  className={`flex items-center rounded-lg text-sm font-medium transition-all duration-150 ${
-                    isDesktopCollapsed
-                      ? "md:justify-center md:h-10 md:w-10 md:mx-auto md:p-0 justify-between px-2 py-1.5"
-                      : "justify-between px-3 py-2"
-                  } ${
-                    isActive
-                      ? "bg-primary text-primary-foreground font-semibold shadow-xs"
-                      : "text-[#111111]/70 hover:bg-[#111111]/10 hover:text-[#111111] dark:text-[#F3EEE3]/70 dark:hover:bg-[#F3EEE3]/10 dark:hover:text-[#F3EEE3]"
-                  }`}
-                >
-                  <div
-                    className={`flex items-center ${
-                      isDesktopCollapsed
-                        ? "md:justify-center md:gap-0 gap-3"
-                        : "gap-3"
-                    }`}
-                  >
-                    <Icon
-                      size={isDesktopCollapsed ? 20 : 18}
-                      className="shrink-0"
-                    />
-                    <span
-                      className={
-                        isDesktopCollapsed ? "md:hidden truncate" : "truncate"
-                      }
-                    >
-                      {link.title}
-                    </span>
-                  </div>
-                  {isActive && (
-                    <ChevronRight
-                      size={14}
-                      className={
-                        isDesktopCollapsed ? "md:hidden shrink-0" : "shrink-0"
-                      }
-                    />
-                  )}
-                </Link>
+                <CustomTabButton
+                  key={item.path}
+                  as={Link}
+                  to={item.path}
+                  onClick={() => setIsMobileOpen(false)}
+                  isActive={isActive}
+                  isCollapsed={isDesktopCollapsed}
+                  icon={item.icon}
+                  label={item.title}
+                />
               );
             })}
           </nav>
         </div>
 
-        {/* Sidebar Footer */}
-        <div
-          className={`p-4 border-t border-[#111111]/10 dark:border-[#F3EEE3]/15 text-xs text-[#111111]/50 dark:text-[#F3EEE3]/50 text-center transition-opacity duration-200 ${
-            isDesktopCollapsed ? "md:hidden" : ""
-          }`}
-        >
-          &copy; {new Date().getFullYear()} TrueHook
-        </div>
-      </div>
-    </aside>
+        {/* Bottom Version Tag - Fixed Bottom */}
+        {!isDesktopCollapsed && (
+          <div className="p-4 border-t border-[#F3EEE3]/15 shrink-0 bg-[#010412]">
+            <div className="rounded-none p-3 bg-[#181818] text-center border border-[#F3EEE3]/15">
+              <span className="text-[11px] font-mono text-[#F3EEE3]/60">
+                TrueHook Fleet v1.0.0
+              </span>
+            </div>
+          </div>
+        )}
+      </aside>
+    </>
   );
 }

@@ -60,6 +60,17 @@ type CreateAttemptRequest struct {
 	DurationMs     int32                  `json:"duration_ms"`
 }
 
+// DeliveryStatsResponse returns aggregated counts and success rates.
+type DeliveryStatsResponse struct {
+	TotalCount    int64            `json:"total_count"`
+	SuccessCount  int64            `json:"success_count"`
+	FailedCount   int64            `json:"failed_count"`
+	PendingCount  int64            `json:"pending_count"`
+	RetryingCount int64            `json:"retrying_count"`
+	SuccessRate   float64          `json:"success_rate"`
+	ByStatus      map[string]int64 `json:"by_status"`
+}
+
 type Service interface {
 	GetDelivery(ctx context.Context, applicationId, deliveryId string) (*DeliveryDetailResponse, error)
 	ListDeliveries(ctx context.Context, applicationId string, limit, offset int32, endpointId, eventId string) (*DeliveriesListResponse, error)
@@ -67,6 +78,8 @@ type Service interface {
 	CreateAttempt(ctx context.Context, applicationId string, req CreateAttemptRequest) (*DeliveryAttemptItem, error)
 	ListAttempts(ctx context.Context, applicationId, deliveryId string) ([]DeliveryAttemptItem, error)
 	GetAttempt(ctx context.Context, applicationId, deliveryId, attemptId string) (*DeliveryAttemptItem, error)
+	GetApplicationStats(ctx context.Context, applicationId string) (*DeliveryStatsResponse, error)
+	GetEndpointStats(ctx context.Context, applicationId, endpointId string) (*DeliveryStatsResponse, error)
 }
 
 var (

@@ -4,9 +4,10 @@ This directory contains the Go backend services, HTTP APIs, background workers, 
 
 ---
 
-## 1. Applicable Skills
+## 1. Applicable Skills & Architecture Rules
 
 When working in `backend/`, AI agents must consult and follow:
+- **`go-backend-system-architecture`** (`.agents/rules/go-backend-system-architecture.md`): Clean layered architecture standard (Routes -> Handlers -> Service Interface -> DB/NATS), uniform response envelopes, Go 1.22+ mux routing, sentinel errors, and testing guidelines.
 - **`go-backend`** (`.agents/skills/go-backend/SKILL.md`): Idiomatic Go, error wrapping, bounded concurrency, graceful shutdown, context propagation.
 - **`api-design`** (`.agents/skills/api-design/SKILL.md`): REST API conventions, input validation, consistent JSON error responses, pagination.
 - **`webhook-delivery`** (`.agents/skills/webhook-delivery/SKILL.md`): At-least-once delivery, attempt recording, exponential backoff with jitter, worker lifecycle.

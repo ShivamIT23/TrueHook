@@ -5,6 +5,10 @@
   "scripts": {
     "dev": "pnpm -r --parallel dev",
     "server": "cd backend/api && go run ./cmd/api",
+    "server:watch": "air",
+    "worker": "cd backend/worker && go run ./cmd/worker",
+    "worker:watch": "air -c .air.worker.toml",
+    "docker:start": "docker-desktop && docker compose up -d",
     "prepare": "husky",
     "lint": "oxlint .",
     "format": "prettier --write ."
@@ -27,6 +31,7 @@
     "packages/*"
   ],
   "devDependencies": {
+    "@truehook/tsconfig": "workspace:*",
     "husky": "^9.1.7",
     "oxlint": "^1.90.0",
     "prettier": "^3.9.10"

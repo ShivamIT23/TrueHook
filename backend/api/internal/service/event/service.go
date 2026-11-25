@@ -4,21 +4,26 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
+	"time"
 
 	TureHookMiddleware "github.com/ShivamIT23/TrueHook/backend/api/internal/middleware"
 	eventTypes "github.com/ShivamIT23/TrueHook/backend/api/internal/types/event"
 	"github.com/ShivamIT23/TrueHook/backend/packages/database/core"
+	customNats "github.com/ShivamIT23/TrueHook/backend/packages/nats"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type service struct {
-	repo *core.Queries
+	repo      *core.Queries
+	publisher customNats.DeliveryPublisher
 }
 
-func NewService(repo *core.Queries) eventTypes.Service {
+func NewService(repo *core.Queries, publisher customNats.DeliveryPublisher) eventTypes.Service {
 	return &service{
-		repo: repo,
+		repo:      repo,
+		publisher: publisher,
 	}
 }
 
@@ -41,6 +46,10 @@ func (s *service) PublishEvent(ctx context.Context, req eventTypes.PublishEventR
 
 	if req.Payload == nil {
 		return nil, eventTypes.ErrInvalidPayload
+	}
+
+	if s.repo == nil {
+		return nil, errors.New("repository uninitialized")
 	}
 
 	// 1. Verify application belongs to authenticated user
@@ -72,13 +81,117 @@ func (s *service) PublishEvent(ctx context.Context, req eventTypes.PublishEventR
 		return nil, eventTypes.ErrInvalidPayload
 	}
 
+	idempotencyKey := strings.TrimSpace(req.IdempotencyKey)
+
+	// 2.5. Idempotency Check: if client supplied an Idempotency-Key, check if already processed
+	if idempotencyKey != "" {
+		pgKey := core.StringToText(idempotencyKey)
+		existing, err := s.repo.GetEventByIdempotencyKey(ctx, core.GetEventByIdempotencyKeyParams{
+			ApplicationID:  app.ID,
+			IdempotencyKey: pgKey,
+			UserID:         userId,
+		})
+		if err == nil {
+			// Found existing event for this idempotency key! Return idempotent replay without re-publishing
+			deliveries, _ := s.repo.ListDeliveriesByEventId(ctx, core.ListDeliveriesByEventIdParams{
+				EventID: existing.ID,
+				UserID:  userId,
+			})
+			var deliverySummaries []eventTypes.DeliverySummary
+			for _, d := range deliveries {
+				var attemptsCount int32
+				if d.Attempts.Valid {
+					attemptsCount = d.Attempts.Int32
+				}
+				deliverySummaries = append(deliverySummaries, eventTypes.DeliverySummary{
+					ID:          core.PgUUIDToUUID(d.ID),
+					EndpointID:  core.PgUUIDToUUID(d.EndpointID),
+					EndpointUrl: d.EndpointUrl,
+					Status:      d.Status,
+					Attempts:    attemptsCount,
+					CreatedAt:   core.TimestampToTime(d.CreatedAt),
+				})
+			}
+
+			var payloadMap map[string]interface{}
+			_ = json.Unmarshal(existing.Payload, &payloadMap)
+
+			return &eventTypes.EventDetailResponse{
+				EventResponse: eventTypes.EventResponse{
+					ID:              core.PgUUIDToUUID(existing.ID),
+					ApplicationID:   core.PgUUIDToUUID(existing.ApplicationID),
+					EventTypeID:     core.PgUUIDToUUID(existing.EventTypeID),
+					EventTypeName:   existing.EventTypeName,
+					Payload:         payloadMap,
+					IdempotencyKey:  &idempotencyKey,
+					DeliveriesCount: len(deliverySummaries),
+					IsReplay:        true,
+					CreatedAt:       core.TimestampToTime(existing.CreatedAt),
+				},
+				Deliveries: deliverySummaries,
+			}, nil
+		}
+	}
+
 	// 3. Insert event
+	var pgIdempotencyKey pgtype.Text
+	var idempotencyKeyPtr *string
+	if idempotencyKey != "" {
+		pgIdempotencyKey = core.StringToText(idempotencyKey)
+		idempotencyKeyPtr = &idempotencyKey
+	}
+
 	createdEvent, err := s.repo.CreateEvent(ctx, core.CreateEventParams{
-		ApplicationID: app.ID,
-		EventTypeID:   eventType.ID,
-		Payload:       payloadBytes,
+		ApplicationID:  app.ID,
+		EventTypeID:    eventType.ID,
+		Payload:        payloadBytes,
+		IdempotencyKey: pgIdempotencyKey,
 	})
 	if err != nil {
+		// Concurrent request race check on idempotency key
+		if idempotencyKey != "" {
+			if existing, getErr := s.repo.GetEventByIdempotencyKey(ctx, core.GetEventByIdempotencyKeyParams{
+				ApplicationID:  app.ID,
+				IdempotencyKey: pgIdempotencyKey,
+				UserID:         userId,
+			}); getErr == nil {
+				deliveries, _ := s.repo.ListDeliveriesByEventId(ctx, core.ListDeliveriesByEventIdParams{
+					EventID: existing.ID,
+					UserID:  userId,
+				})
+				var deliverySummaries []eventTypes.DeliverySummary
+				for _, d := range deliveries {
+					var attemptsCount int32
+					if d.Attempts.Valid {
+						attemptsCount = d.Attempts.Int32
+					}
+					deliverySummaries = append(deliverySummaries, eventTypes.DeliverySummary{
+						ID:          core.PgUUIDToUUID(d.ID),
+						EndpointID:  core.PgUUIDToUUID(d.EndpointID),
+						EndpointUrl: d.EndpointUrl,
+						Status:      d.Status,
+						Attempts:    attemptsCount,
+						CreatedAt:   core.TimestampToTime(d.CreatedAt),
+					})
+				}
+				var payloadMap map[string]interface{}
+				_ = json.Unmarshal(existing.Payload, &payloadMap)
+				return &eventTypes.EventDetailResponse{
+					EventResponse: eventTypes.EventResponse{
+						ID:              core.PgUUIDToUUID(existing.ID),
+						ApplicationID:   core.PgUUIDToUUID(existing.ApplicationID),
+						EventTypeID:     core.PgUUIDToUUID(existing.EventTypeID),
+						EventTypeName:   existing.EventTypeName,
+						Payload:         payloadMap,
+						IdempotencyKey:  idempotencyKeyPtr,
+						DeliveriesCount: len(deliverySummaries),
+						IsReplay:        true,
+						CreatedAt:       core.TimestampToTime(existing.CreatedAt),
+					},
+					Deliveries: deliverySummaries,
+				}, nil
+			}
+		}
 		return nil, err
 	}
 
@@ -105,14 +218,40 @@ func (s *service) PublishEvent(ctx context.Context, req eventTypes.PublishEventR
 			if del.Attempts.Valid {
 				attemptsCount = del.Attempts.Int32
 			}
+			delUUID := core.PgUUIDToUUID(del.ID)
 			deliveries = append(deliveries, eventTypes.DeliverySummary{
-				ID:          core.PgUUIDToUUID(del.ID),
+				ID:          delUUID,
 				EndpointID:  core.PgUUIDToUUID(del.EndpointID),
 				EndpointUrl: ep.Url,
 				Status:      del.Status,
 				Attempts:    attemptsCount,
 				CreatedAt:   core.TimestampToTime(del.CreatedAt),
 			})
+
+			delMsg := customNats.DeliveryMessage{
+				DeliveryID:    delUUID.String(),
+				EventID:       core.PgUUIDToUUID(createdEvent.ID).String(),
+				EndpointID:    core.PgUUIDToUUID(ep.ID).String(),
+				AttemptNumber: 1,
+				Timestamp:     time.Now().UTC(),
+			}
+
+			published := false
+			if s.publisher != nil {
+				if pubErr := s.publisher.PublishDelivery(ctx, delMsg); pubErr == nil {
+					published = true
+				}
+			}
+
+			// If direct NATS publish was unavailable or failed, persist to durable outbox for OutboxWorker
+			if !published {
+				delMsgBytes, _ := json.Marshal(delMsg)
+				_, _ = s.repo.CreateOutbox(ctx, core.CreateOutboxParams{
+					AggregateID: createdEvent.ID,
+					EventType:   "webhook.delivery",
+					Payload:     delMsgBytes,
+				})
+			}
 		}
 	}
 
@@ -123,7 +262,9 @@ func (s *service) PublishEvent(ctx context.Context, req eventTypes.PublishEventR
 			EventTypeID:     core.PgUUIDToUUID(createdEvent.EventTypeID),
 			EventTypeName:   eventType.Name,
 			Payload:         req.Payload,
+			IdempotencyKey:  idempotencyKeyPtr,
 			DeliveriesCount: len(deliveries),
+			IsReplay:        false,
 			CreatedAt:       core.TimestampToTime(createdEvent.CreatedAt),
 		},
 		Deliveries: deliveries,
@@ -179,6 +320,12 @@ func (s *service) GetEvent(ctx context.Context, applicationId, eventId string) (
 		})
 	}
 
+	var idempotencyKeyPtr *string
+	if eventRow.IdempotencyKey.Valid {
+		key := eventRow.IdempotencyKey.String
+		idempotencyKeyPtr = &key
+	}
+
 	return &eventTypes.EventDetailResponse{
 		EventResponse: eventTypes.EventResponse{
 			ID:              core.PgUUIDToUUID(eventRow.ID),
@@ -186,6 +333,7 @@ func (s *service) GetEvent(ctx context.Context, applicationId, eventId string) (
 			EventTypeID:     core.PgUUIDToUUID(eventRow.EventTypeID),
 			EventTypeName:   eventRow.EventTypeName,
 			Payload:         payloadMap,
+			IdempotencyKey:  idempotencyKeyPtr,
 			DeliveriesCount: len(deliveries),
 			CreatedAt:       core.TimestampToTime(eventRow.CreatedAt),
 		},
@@ -233,13 +381,19 @@ func (s *service) ListEvents(ctx context.Context, applicationId string, limit, o
 		if len(r.Payload) > 0 {
 			_ = json.Unmarshal(r.Payload, &payloadMap)
 		}
+		var idempotencyKeyPtr *string
+		if r.IdempotencyKey.Valid {
+			key := r.IdempotencyKey.String
+			idempotencyKeyPtr = &key
+		}
 		events = append(events, eventTypes.EventResponse{
-			ID:            core.PgUUIDToUUID(r.ID),
-			ApplicationID: core.PgUUIDToUUID(r.ApplicationID),
-			EventTypeID:   core.PgUUIDToUUID(r.EventTypeID),
-			EventTypeName: r.EventTypeName,
-			Payload:       payloadMap,
-			CreatedAt:     core.TimestampToTime(r.CreatedAt),
+			ID:             core.PgUUIDToUUID(r.ID),
+			ApplicationID:  core.PgUUIDToUUID(r.ApplicationID),
+			EventTypeID:    core.PgUUIDToUUID(r.EventTypeID),
+			EventTypeName:  r.EventTypeName,
+			Payload:        payloadMap,
+			IdempotencyKey: idempotencyKeyPtr,
+			CreatedAt:      core.TimestampToTime(r.CreatedAt),
 		})
 	}
 

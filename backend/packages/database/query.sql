@@ -239,11 +239,19 @@ ORDER BY ep.created_at ASC;
 
 -- name: CreateEvent :one
 INSERT INTO events (
-  application_id, event_type_id, payload
+  application_id, event_type_id, payload, idempotency_key
 ) VALUES (
-  $1, $2, $3
+  $1, $2, $3, $4
 )
 RETURNING *;
+
+-- name: GetEventByIdempotencyKey :one
+SELECT e.*, et.name AS event_type_name
+FROM events e
+JOIN applications a ON e.application_id = a.id
+JOIN event_types et ON e.event_type_id = et.id
+WHERE e.application_id = $1 AND e.idempotency_key = $2 AND a.user_id = $3
+LIMIT 1;
 
 -- name: GetEventById :one
 SELECT e.*, et.name AS event_type_name
@@ -283,6 +291,30 @@ RETURNING *;
 -- name: GetDelivery :one
 SELECT * FROM deliveries
 WHERE id = $1 LIMIT 1;
+
+-- name: GetDeliveryForExecution :one
+SELECT 
+    d.id AS delivery_id,
+    d.status AS delivery_status,
+    d.attempts AS delivery_attempts,
+    e.id AS event_id,
+    e.payload AS event_payload,
+    et.name AS event_type_name,
+    ep.id AS endpoint_id,
+    ep.url AS endpoint_url,
+    ep.secret_encrypted AS endpoint_secret,
+    ep.enabled AS endpoint_enabled
+FROM deliveries d
+JOIN endpoints ep ON d.endpoint_id = ep.id
+JOIN events e ON d.event_id = e.id
+JOIN event_types et ON e.event_type_id = et.id
+WHERE d.id = $1 LIMIT 1;
+
+-- name: ListPendingDeliveriesForRetry :many
+SELECT id FROM deliveries
+WHERE status = 'retrying' AND next_attempt_at <= NOW()
+ORDER BY next_attempt_at ASC
+LIMIT $1;
 
 -- name: GetDeliveryById :one
 SELECT d.*, ep.url AS endpoint_url, et.name AS event_type_name, e.payload AS event_payload
@@ -357,6 +389,26 @@ FROM deliveries d
 JOIN endpoints ep ON d.endpoint_id = ep.id
 JOIN applications a ON ep.application_id = a.id
 WHERE a.id = $1 AND a.user_id = $2;
+
+-- name: GetApplicationDeliveryStats :many
+SELECT 
+    d.status,
+    COUNT(*)::bigint AS count
+FROM deliveries d
+JOIN endpoints ep ON d.endpoint_id = ep.id
+JOIN applications a ON ep.application_id = a.id
+WHERE a.id = $1 AND a.user_id = $2
+GROUP BY d.status;
+
+-- name: GetEndpointDeliveryStats :many
+SELECT 
+    d.status,
+    COUNT(*)::bigint AS count
+FROM deliveries d
+JOIN endpoints ep ON d.endpoint_id = ep.id
+JOIN applications a ON ep.application_id = a.id
+WHERE ep.id = $1 AND a.user_id = $2
+GROUP BY d.status;
 
 -- ============================================================================
 -- Delivery Attempts Queries
@@ -602,5 +654,69 @@ RETURNING *;
 -- name: DeleteProcessedWebhook :exec
 DELETE FROM processed_webhooks
 WHERE event_id = $1;
+
+-- ============================================================================
+-- Production Background Workers Queries
+-- ============================================================================
+
+-- name: ClaimPendingDeliveriesForRetry :many
+WITH claimable AS (
+  SELECT deliv.id
+  FROM deliveries deliv
+  WHERE deliv.status = 'retrying'
+    AND deliv.next_attempt_at <= $1
+  ORDER BY deliv.next_attempt_at ASC
+  LIMIT $2
+  FOR UPDATE SKIP LOCKED
+)
+UPDATE deliveries d
+SET status = 'delivering'
+FROM claimable c
+WHERE d.id = c.id
+RETURNING d.id, d.event_id, d.endpoint_id, d.status, d.attempts;
+
+-- name: ClaimUnpublishedOutbox :many
+SELECT * FROM outbox
+WHERE published_at IS NULL
+ORDER BY created_at ASC
+LIMIT $1
+FOR UPDATE SKIP LOCKED;
+
+-- name: PruneOldDeliveryAttempts :execrows
+DELETE FROM delivery_attempts
+WHERE created_at < $1;
+
+-- name: PruneOldOutbox :execrows
+DELETE FROM outbox
+WHERE published_at IS NOT NULL AND published_at < $1;
+
+-- name: PruneOldProcessedWebhooks :execrows
+DELETE FROM processed_webhooks
+WHERE processed_at < $1;
+
+-- name: PruneOldProcessedMessages :execrows
+DELETE FROM processed_messages
+WHERE processed_at < $1;
+
+-- name: FindFailingEndpoints :many
+SELECT ep.id, ep.application_id, ep.url, COUNT(d.id)::int AS consecutive_failures
+FROM endpoints ep
+JOIN deliveries d ON d.endpoint_id = ep.id
+WHERE ep.enabled = TRUE
+  AND d.status = 'failed'
+  AND d.created_at >= $1
+  AND NOT EXISTS (
+    SELECT 1 FROM deliveries d2
+    WHERE d2.endpoint_id = ep.id
+      AND d2.status = 'success'
+      AND d2.created_at >= $1
+  )
+GROUP BY ep.id, ep.application_id, ep.url
+HAVING COUNT(d.id) >= sqlc.arg(min_failures)::int;
+
+-- name: DisableEndpointByCircuitBreaker :exec
+UPDATE endpoints
+SET enabled = FALSE
+WHERE id = $1;
 
 

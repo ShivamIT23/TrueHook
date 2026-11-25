@@ -1,9 +1,11 @@
+"use client";
+
 import { ArrowUpRight, ShieldCheck, Terminal } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 
 export function Footer() {
-  const currentYear = new Date().getFullYear();
+  const currentYear = 2026;
 
   return (
     <footer className="w-full border-t border-border bg-background text-foreground transition-colors duration-200">
@@ -19,18 +21,13 @@ export function Footer() {
                 height={32}
                 className="h-8 w-auto object-contain dark:hidden"
               />
-              <div className="hidden dark:flex items-center gap-2">
-                <Image
-                  src="/small-logo-white.png"
-                  alt="TrueHook Logo"
-                  width={32}
-                  height={32}
-                  className="h-7 w-7 object-contain"
-                />
-                <span className="text-lg font-bold tracking-tight text-foreground font-sans">
-                  TrueHook
-                </span>
-              </div>
+              <Image
+                src="/logo_dark.png"
+                alt="TrueHook Logo"
+                width={120}
+                height={32}
+                className="h-8 w-auto object-contain hidden dark:block"
+              />
             </Link>
 
             <p className="max-w-sm text-sm text-muted-foreground leading-relaxed">

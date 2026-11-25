@@ -5,23 +5,29 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"net"
 	"net/http"
 	"net/url"
+	"strings"
 
 	TureHookMiddleware "github.com/ShivamIT23/TrueHook/backend/api/internal/middleware"
 	endpointTypes "github.com/ShivamIT23/TrueHook/backend/api/internal/types/endpoint"
+	"github.com/ShivamIT23/TrueHook/backend/packages/crypto"
 	"github.com/ShivamIT23/TrueHook/backend/packages/database/core"
+	"github.com/ShivamIT23/TrueHook/backend/packages/httpclient"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
 type service struct {
-	repo *core.Queries
+	repo          *core.Queries
+	encryptionKey string
 }
 
-func NewService(repo *core.Queries) endpointTypes.Service {
+func NewService(repo *core.Queries, encryptionKey string) endpointTypes.Service {
 	return &service{
-		repo: repo,
+		repo:          repo,
+		encryptionKey: encryptionKey,
 	}
 }
 
@@ -36,8 +42,14 @@ func validateUrl(endpointUrl string) error {
 	if parsed.Scheme != "http" && parsed.Scheme != "https" {
 		return endpointTypes.ErrInvalidUrl
 	}
-	if parsed.Host == "" {
+	host := parsed.Hostname()
+	if host == "" || strings.EqualFold(host, "localhost") {
 		return endpointTypes.ErrInvalidUrl
+	}
+	if ip := net.ParseIP(host); ip != nil {
+		if httpclient.IsPrivateOrBlockedIP(ip) {
+			return endpointTypes.ErrInvalidUrl
+		}
 	}
 	return nil
 }
@@ -89,10 +101,18 @@ func (s *service) CreateEndpoint(ctx context.Context, req endpointTypes.CreateEn
 		}
 	}
 
+	rawSecret := secret
+	encryptedToStore := rawSecret
+	if s.encryptionKey != "" {
+		if enc, err := crypto.Encrypt(rawSecret, s.encryptionKey); err == nil {
+			encryptedToStore = enc
+		}
+	}
+
 	newEndpoint := core.CreateEndpointsParams{
 		ApplicationID:   applicationId,
 		Url:             req.Url,
-		SecretEncrypted: secret,
+		SecretEncrypted: encryptedToStore,
 	}
 
 	result, creation_err := s.repo.CreateEndpoints(ctx, newEndpoint)
@@ -120,7 +140,7 @@ func (s *service) CreateEndpoint(ctx context.Context, req endpointTypes.CreateEn
 		ID:              core.PgUUIDToUUID(result.ID),
 		ApplicationID:   core.PgUUIDToUUID(result.ApplicationID),
 		Url:             result.Url,
-		SecretEncrypted: result.SecretEncrypted,
+		SecretEncrypted: rawSecret,
 		Enabled:         result.Enabled,
 		EventTypes:      safeEventTypes,
 		EventTypeIds:    eventTypeIds,
@@ -301,11 +321,15 @@ func (s *service) GetEndpoints(ctx context.Context, req endpointTypes.GetEndpoin
 	for _, ep := range result {
 		rawEventTypes, _ := s.repo.GetEventTypesByEndpointId(ctx, ep.ID)
 		safeEventTypes, etIds := formatSafeEventTypes(rawEventTypes)
+		maskedSecret := ep.SecretEncrypted
+		if len(maskedSecret) > 10 {
+			maskedSecret = maskedSecret[:6] + "****************"
+		}
 		endpointItems = append(endpointItems, endpointTypes.EndpointResponse{
 			ID:              core.PgUUIDToUUID(ep.ID),
 			ApplicationID:   core.PgUUIDToUUID(ep.ApplicationID),
 			Url:             ep.Url,
-			SecretEncrypted: ep.SecretEncrypted,
+			SecretEncrypted: maskedSecret,
 			Enabled:         ep.Enabled,
 			EventTypes:      safeEventTypes,
 			EventTypeIds:    etIds,
@@ -315,6 +339,70 @@ func (s *service) GetEndpoints(ctx context.Context, req endpointTypes.GetEndpoin
 
 	return &endpointTypes.EndpointsResponse{
 		Endpoints: endpointItems,
+	}, nil
+}
+
+func (s *service) RotateSecret(ctx context.Context, applicationId, endpointId string) (*endpointTypes.EndpointResponse, error) {
+	user_id, getIdErr := TureHookMiddleware.GetUserID(ctx)
+	if !getIdErr {
+		return nil, endpointTypes.ErrNotAuthorized
+	}
+	userId := core.UUIDTOPgUUID(user_id)
+
+	epID, err := core.StringToPGUUID(endpointId)
+	if err != nil {
+		return nil, endpointTypes.ErrInvalidId
+	}
+
+	checkEndpointById := core.GetEndpointsByIdParams{
+		ID:     epID,
+		UserID: userId,
+	}
+
+	existing, err := s.repo.GetEndpointsById(ctx, checkEndpointById)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, endpointTypes.ErrEndpointNotFound
+		}
+		return nil, endpointTypes.ErrEndpointNotFound
+	}
+
+	rawSecret, err := generateSecret()
+	if err != nil {
+		return nil, err
+	}
+
+	encryptedToStore := rawSecret
+	if s.encryptionKey != "" {
+		if enc, err := crypto.Encrypt(rawSecret, s.encryptionKey); err == nil {
+			encryptedToStore = enc
+		}
+	}
+
+	updateEndpoint := core.UpdateEndpointsParams{
+		ID:              epID,
+		UserID:          userId,
+		Url:             existing.Url,
+		SecretEncrypted: encryptedToStore,
+		Enabled:         existing.Enabled,
+	}
+
+	if err := s.repo.UpdateEndpoints(ctx, updateEndpoint); err != nil {
+		return nil, err
+	}
+
+	rawEventTypes, _ := s.repo.GetEventTypesByEndpointId(ctx, epID)
+	safeEventTypes, eventTypeIds := formatSafeEventTypes(rawEventTypes)
+
+	return &endpointTypes.EndpointResponse{
+		ID:              core.PgUUIDToUUID(existing.ID),
+		ApplicationID:   core.PgUUIDToUUID(existing.ApplicationID),
+		Url:             existing.Url,
+		SecretEncrypted: rawSecret,
+		Enabled:         existing.Enabled,
+		EventTypes:      safeEventTypes,
+		EventTypeIds:    eventTypeIds,
+		CreatedAt:       core.TimestampToTime(existing.CreatedAt),
 	}, nil
 }
 

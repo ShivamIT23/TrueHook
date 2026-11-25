@@ -1,8 +1,4 @@
-"use server";
-
-import { revalidatePath } from "next/cache";
-import { cookies } from "next/headers";
-import { getAuthToken, getSessionUser, USER_COOKIE_NAME } from "@/lib/session";
+import { getAuthToken, getSessionUser, setAuthSession } from "@/lib/session";
 import type {
   AuthActionState,
   AuthUser,
@@ -10,10 +6,8 @@ import type {
   BackendUserResponse,
 } from "@/lib/types";
 
-const BACKEND_URL =
-  process.env.NEXT_BACKEND_URL ||
-  process.env.BACKEND_API_URL ||
-  "http://localhost:5000";
+const revalidatePath = (_path: string) => {};
+const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || "";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -169,15 +163,9 @@ export async function updateUserAction(
       created_at: body.data.created_at,
     };
 
-    // Update user cookie in session
-    const cookieStore = await cookies();
-    cookieStore.set(USER_COOKIE_NAME, JSON.stringify(updatedUser), {
-      httpOnly: false,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      path: "/",
-      maxAge: 72 * 60 * 60,
-    });
+    // Update user in local session
+    const currentToken = getAuthToken() || "";
+    setAuthSession(currentToken, updatedUser);
 
     revalidatePath("/my-account");
     revalidatePath("/dashboard");

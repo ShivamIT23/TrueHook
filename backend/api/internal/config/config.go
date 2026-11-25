@@ -20,6 +20,7 @@ type Config struct {
 	API_PORT       string
 	AllowedOrigins []string
 	JWT_SECRET     string
+	ENCRYPTION_KEY string
 }
 
 // CommonConfig is an alias for Config
@@ -29,7 +30,7 @@ var AppConfig *Config
 
 // LoadEnv loads .env from common relative paths
 func LoadEnv() {
-	for _, envPath := range []string{".env", "../.env", "../../.env", "../../../.env", "../../../../.env"} {
+	for _, envPath := range []string{"../.env", "backend/.env", ".env", "../../.env", "../../../.env", "../../../../.env"} {
 		if err := godotenv.Load(envPath); err == nil {
 			break
 		}
@@ -54,6 +55,7 @@ func LoadConfig() *Config {
 	apiPort := GetEnv("API_PORT", "8080")
 
 	jwtSecret := GetEnv("JWT_SECRET", "truehook-dev-jwt-secret-do-not-use-in-prod")
+	encryptionKey := GetEnv("ENCRYPTION_KEY", "truehook-dev-encryption-key-32bytes!")
 
 	// GO_PROD check: true -> production mode; false -> development mode
 	goProdStr := strings.ToLower(GetEnv("GO_PROD", "false"))
@@ -122,6 +124,7 @@ func LoadConfig() *Config {
 		API_PORT:          apiPort,
 		AllowedOrigins:    finalOrigins,
 		JWT_SECRET:        jwtSecret,
+		ENCRYPTION_KEY:    encryptionKey,
 	}
 
 	return AppConfig

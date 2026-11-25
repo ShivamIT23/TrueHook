@@ -1,9 +1,8 @@
-"use client";
-
 import {
   Bell,
   Check,
   ChevronDown,
+  ExternalLink,
   HelpCircle,
   Layers,
   LogOut,
@@ -12,50 +11,34 @@ import {
   ShieldCheck,
   User,
 } from "lucide-react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { Link, useNavigate } from "react-router-dom";
 import { useEffect, useRef, useState } from "react";
-import {
-  getApplicationsAction,
-  selectApplicationAction,
-} from "@/actions/applications";
-import { logoutAction } from "@/actions/auth";
-import { ThemeToggle } from "@/components/ui/theme-toggle";
-import type { AuthUser } from "@/lib/types";
-import type { Application } from "@/modules/applications/types";
-import { TrueHookLogo } from "@/modules/auth/TrueHookLogo";
+import { useApplication } from "@/app/providers/ApplicationContext";
+import { useAuth } from "@/app/providers/AuthProvider";
+import { Button } from "@/components/ui/button";
+import { Button2 } from "@/components/ui/button2";
+import { SubPara } from "@/components/ui/sub-para";
+import { ThemeToggle } from "@truehook/ui/components/ui/theme-toggle";
+import type { Application } from "@/types";
+import { TrueHookLogo } from "@/components/common/TrueHookLogo";
 
 interface DashboardHeaderProps {
-  user: AuthUser | null;
-  application?: Application | null;
-  applications?: Application[];
   onToggleMobileSidebar?: () => void;
   showLogo?: boolean;
+  showAppSwitcher?: boolean;
 }
 
 export function DashboardHeader({
-  user,
-  application,
-  applications,
   onToggleMobileSidebar,
   showLogo = true,
+  showAppSwitcher = true,
 }: DashboardHeaderProps) {
+  const { user, signOut } = useAuth();
+  const { selectedApp, applications, setSelectedApp } = useApplication();
   const [menuOpen, setMenuOpen] = useState(false);
   const [appSelectOpen, setAppSelectOpen] = useState(false);
-  const [isSwitching, setIsSwitching] = useState(false);
-  const [appList, setAppList] = useState<Application[]>(applications || []);
   const appSelectRef = useRef<HTMLDivElement>(null);
-  const router = useRouter();
-
-  useEffect(() => {
-    if (applications && applications.length > 0) {
-      setAppList(applications);
-    } else {
-      getApplicationsAction().then((apps) => {
-        if (apps && apps.length > 0) setAppList(apps);
-      });
-    }
-  }, [applications]);
+  const navigate = useNavigate();
 
   // Close app select dropdown on outside click
   useEffect(() => {
@@ -75,26 +58,14 @@ export function DashboardHeader({
     };
   }, [appSelectOpen]);
 
-  const handleSelectApp = async (app: Application) => {
-    if (app.id === application?.id || isSwitching) {
-      setAppSelectOpen(false);
-      return;
-    }
+  const handleSelectApp = (app: Application) => {
+    setSelectedApp(app);
+    setAppSelectOpen(false);
+  };
 
-    try {
-      setIsSwitching(true);
-      if (typeof window !== "undefined") {
-        localStorage.setItem("truehook_selected_app", JSON.stringify(app));
-        localStorage.setItem("truehook_selected_app_id", app.id);
-      }
-      await selectApplicationAction(app);
-      setAppSelectOpen(false);
-      router.refresh();
-    } catch (err) {
-      console.error("Failed to switch application:", err);
-    } finally {
-      setIsSwitching(false);
-    }
+  const handleSignOut = () => {
+    signOut();
+    navigate("/signin");
   };
 
   const displayName = user?.name || user?.email?.split("@")[0] || "User";
@@ -102,104 +73,83 @@ export function DashboardHeader({
   const firstLetter = (user?.name || user?.email || "U")[0].toUpperCase();
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-border bg-background/90 backdrop-blur-md">
-      <div className="mx-auto flex h-16 w-full items-center justify-between px-4 sm:px-6 lg:px-8 py-2">
+    <header className="sticky top-0 z-40 w-full shrink-0 border-b border-border bg-background/90 backdrop-blur-md">
+      <div className="mx-auto flex h-13.75 w-full items-center justify-between px-4 sm:px-6 lg:px-8 py-2">
         {/* Top-Left: Mobile Menu Toggle, TrueHook Logo & Active Application */}
-        <div className="flex items-center gap-2 sm:gap-3">
+        {showLogo && <TrueHookLogo />}
+        <div className={`flex items-center gap-2 sm:gap-3 ${showLogo ? "pl-2 sm:pl-3 border-l border-border" : ""}`}>
           {onToggleMobileSidebar && (
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="icon"
               onClick={onToggleMobileSidebar}
-              className="flex items-center justify-center p-1.5 rounded-lg text-foreground hover:bg-secondary2 md:hidden cursor-pointer"
+              className="md:hidden"
               aria-label="Open sidebar"
             >
-              <Menu size={20} />
-            </button>
+              <Menu size={18} />
+            </Button>
           )}
 
-          {showLogo && <TrueHookLogo theme="light" />}
-          {!showLogo && (
-            <div className="md:hidden">
-              <TrueHookLogo theme="light" />
-            </div>
-          )}
+          {/* Active Application Dropdown & Open Application Panel Link */}
+          {showAppSwitcher && (
+            <div className="flex items-center gap-2.5 pl-3 border-l border-border">
+              {selectedApp && (
+                <div className="relative" ref={appSelectRef}>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setAppSelectOpen(!appSelectOpen)}
+                    className="h-8 gap-2 px-3 text-xs font-medium hover:scale-100"
+                  >
+                    <Layers className="h-3.5 w-3.5 text-primary shrink-0" />
+                    <span className="max-w-30 sm:max-w-40 truncate font-semibold">
+                      {selectedApp.name}
+                    </span>
+                    <ChevronDown
+                      className={`h-3 w-3 text-muted-foreground transition-transform duration-200 ${appSelectOpen ? "rotate-180" : ""
+                        }`}
+                    />
+                  </Button>
 
-          {application && (
-            <div className="flex items-center gap-2 pl-2 sm:pl-3 border-l border-border">
-              {/* Application Select Pill */}
-              <div ref={appSelectRef} className="relative">
-                <button
-                  type="button"
-                  onClick={() => setAppSelectOpen((prev) => !prev)}
-                  className="flex items-center gap-1.5 rounded-xl bg-canvas hover:bg-secondary2 px-2.5 py-1 border border-border shadow-2xs transition-colors cursor-pointer text-left"
-                  aria-haspopup="listbox"
-                  aria-expanded={appSelectOpen}
-                  aria-label="Change application"
-                >
-                  <Layers className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                  <span className="text-xs font-semibold text-foreground max-w-28 sm:max-w-40 truncate">
-                    {application.name}
-                  </span>
-                  <ChevronDown
-                    className={`h-3 w-3 text-muted-foreground transition-transform duration-200 ${
-                      appSelectOpen ? "rotate-180 text-foreground" : ""
-                    }`}
-                  />
-                </button>
-
-                {/* Application Dropdown Menu */}
-                {appSelectOpen && (
-                  <div className="absolute left-0 top-full mt-1.5 z-50 w-60 rounded-xl border border-border bg-popover p-1 shadow-lg animate-in fade-in zoom-in-95">
-                    <div className="px-2 py-1.5 text-[11px] font-semibold text-muted-foreground border-b border-border/50">
-                      Switch Application
-                    </div>
-                    <div className="max-h-56 overflow-y-auto custom-scrollbar [scrollbar-width:thin] [scrollbar-color:var(--border)_transparent] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-border [&::-webkit-scrollbar-thumb]:rounded-full p-1 space-y-0.5">
-                      {appList.length === 0 ? (
-                        <div className="p-2 text-center text-xs text-muted-foreground">
-                          No applications found
-                        </div>
-                      ) : (
-                        appList.map((app) => {
-                          const isCurrent = app.id === application.id;
-                          return (
-                            <button
+                  {appSelectOpen && (
+                    <div className="absolute left-0 mt-1.5 w-52 border border-border bg-card p-1.5 shadow-lg z-50 animate-in fade-in-0 zoom-in-95 duration-100 rounded-sm">
+                      <div className="px-2 py-1 text-[11px] font-semibold text-muted-foreground capitalize tracking-wider border-b border-border mb-1">
+                        Switch Application
+                      </div>
+                      <div className="max-h-56 overflow-y-auto space-y-0.5 scrollbar-thin overflow-x-hidden px-2">
+                        {applications.length === 0 ? (
+                          <div className="px-2 py-3 text-center text-xs text-muted-foreground">
+                            No applications found
+                          </div>
+                        ) : (
+                          applications.map((app) => (
+                            <Button
                               key={app.id}
                               type="button"
+                              variant={app.id === selectedApp?.id ? "default" : "ghost"}
                               onClick={() => handleSelectApp(app)}
-                              disabled={isSwitching}
-                              className={`flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-xs text-left transition-colors cursor-pointer ${
-                                isCurrent
-                                  ? "bg-secondary2 text-foreground font-semibold"
-                                  : "hover:bg-secondary2/60 text-foreground"
-                              }`}
+                              className="w-full justify-between h-8 px-2 text-xs font-normal hover:scale-100"
                             >
-                              <div className="flex items-center gap-2 min-w-0">
-                                <Layers className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                                <div className="min-w-0">
-                                  <div className="truncate font-medium">
-                                    {app.name}
-                                  </div>
-                                  {app.description && (
-                                    <div className="text-[10px] text-muted-foreground truncate">
-                                      {app.description}
-                                    </div>
-                                  )}
-                                </div>
+                              <div className="flex items-center gap-2 truncate">
+                                <Layers className="h-3.5 w-3.5 shrink-0" />
+                                <span className="truncate">{app.name}</span>
                               </div>
-                              {isCurrent && (
-                                <Check className="h-3.5 w-3.5 text-primary shrink-0" />
+                              {app.id === selectedApp?.id && (
+                                <Check className="h-3.5 w-3.5 shrink-0" />
                               )}
-                            </button>
-                          );
-                        })
-                      )}
+                            </Button>
+                          ))
+                        )}
+                      </div>
                     </div>
-                  </div>
-                )}
-              </div>
+                  )}
+                </div>
+              )}
 
+              {/* Direct Open Application Panel link on header bar */}
               <Link
-                href="/"
+                to="/?switch=true"
                 className="text-[11px] font-medium text-foreground hover:text-primary hover:underline whitespace-nowrap"
               >
                 Open application panel
@@ -208,119 +158,107 @@ export function DashboardHeader({
           )}
         </div>
 
-        {/* Top-Right: Theme Toggle, Notifications, User Avatar */}
-        <div className="flex items-center gap-2 h-full">
-          <div className="relative flex items-center gap-1.5 p-1">
-            <ThemeToggle />
-            <button
-              type="button"
-              className="p-1.5 rounded-lg text-foreground hover:bg-secondary2 active:scale-95 transition-all cursor-pointer"
-              aria-label="Notifications"
-            >
-              <Bell size={18} />
-            </button>
-          </div>
-          <div className="h-full my-2 w-px bg-border"></div>
-          <div className="relative flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => setMenuOpen(!menuOpen)}
-              className="flex items-center gap-1 py-1.5 pr-1.5 pl-2 rounded-2xl! border border-border shadow-2xs text-left transition-all bg-canvas hover:bg-secondary2 hover:border-border/80 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
-              aria-label="User profile menu"
-              aria-expanded={menuOpen}
-            >
-              {user?.logo_url ? (
-                // biome-ignore lint/performance/noImgElement: external user avatar URL
-                <img
-                  src={user.logo_url}
-                  alt={displayName}
-                  className="h-9 w-9 rounded-full border border-border object-cover"
-                />
-              ) : (
-                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-foreground text-sm font-semibold text-background shadow-xs select-none">
-                  {firstLetter}
-                </div>
-              )}
-              <ChevronDown
-                className={`hidden rotate-0 h-4 w-5 text-foreground sm:block stroke-3 ${menuOpen && "rotate-180"} transition-all duration-300`}
-              />
-            </button>
+        {/* Top-Right: ThemeToggle, Notification, Profile */}
+        <div className="flex items-center gap-2 sm:gap-3">
 
-            {/* Profile Dropdown Menu */}
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            data-sound="click"
+            aria-label="Notifications"
+            title="Notifications"
+          >
+            <Bell className="h-4 w-4 shrink-0 transition-transform duration-200 group-hover/button:-rotate-12" />
+          </Button>
+
+          <ThemeToggle />
+
+          {/* User Menu Trigger */}
+          <div className="relative pl-3 border-l border-border">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setMenuOpen(!menuOpen)}
+              className="h-10 flex items-center gap-1 py-1 px-1.5 text-left"
+            >
+              <div className="flex h-7.5 w-7.5 items-center justify-center rounded-full bg-foreground text-[10px] font-semibold text-background shadow-xs select-none">
+                {firstLetter}
+              </div>
+              <ChevronDown size={12} className="text-muted-foreground" />
+            </Button>
+
+            {/* User Dropdown */}
             {menuOpen && (
               <>
-                <button
-                  type="button"
-                  tabIndex={-1}
-                  aria-label="Close menu"
-                  className="fixed inset-0 z-40 cursor-default bg-transparent"
+                <div
+                  className="fixed inset-0 z-40"
                   onClick={() => setMenuOpen(false)}
                 />
-                <section className="absolute right-0 top-12 z-50 w-56 rounded-xl border border-border bg-canvas p-2 shadow-lg animate-in fade-in zoom-in-95">
-                  {/* User Info */}
-                  <div className="border-b border-border px-3 py-2 bg-secondary2 -m-2 rounded-t-xl">
-                    <p className="text-xs font-semibold text-foreground">
+                <section className="absolute right-0 mt-2 w-64 rounded-none border border-border bg-card p-2 shadow-xl z-50">
+                  <div className="p-3 border-b border-border">
+                    <SubPara size="sm" weight="medium" variant="foreground" className="truncate font-semibold">
                       {displayName}
-                    </p>
-                    <p className="text-[11px] text-muted-foreground truncate">
+                    </SubPara>
+                    <SubPara size="xs" className="truncate font-mono">
                       {displayEmail}
-                    </p>
+                    </SubPara>
                   </div>
 
-                  {/* Links for pages */}
-                  <div className="py-1.5 mt-3 flex flex-col text-sm">
+                  {/* Links */}
+                  <div className="py-1.5 mt-1 flex flex-col text-sm">
                     <Link
-                      href="/applications"
+                      to="/?switch=true"
                       onClick={() => setMenuOpen(false)}
-                      className="flex gap-2 py-1.5 px-3 items-center text-foreground hover:bg-secondary hover:text-secondary2 rounded-lg transition-all duration-200"
+                      className="flex gap-2 py-1.5 px-3 items-center text-foreground hover:bg-foreground hover:text-canvas rounded-none transition-all duration-150"
                     >
-                      <Layers size={14} />
-                      <span>Applications</span>
+                      <Layers size={14} className="text-primary" />
+                      <span>Application Panel</span>
                     </Link>
                     <Link
-                      href="/my-account"
+                      to="/my-account"
                       onClick={() => setMenuOpen(false)}
-                      className="flex gap-2 py-1.5 px-3 items-center text-foreground hover:bg-secondary hover:text-secondary2 rounded-lg transition-all duration-200"
+                      className="flex gap-2 py-1.5 px-3 items-center text-foreground hover:bg-foreground hover:text-canvas rounded-none transition-all duration-150"
                     >
                       <User size={14} />
                       <span>My Account</span>
                     </Link>
                     <Link
-                      href="/settings"
+                      to="/settings"
                       onClick={() => setMenuOpen(false)}
-                      className="flex gap-2 py-1.5 px-3 items-center text-foreground hover:bg-secondary hover:text-secondary2 rounded-lg transition-all duration-200"
+                      className="flex gap-2 py-1.5 px-3 items-center text-foreground hover:bg-foreground hover:text-canvas rounded-none transition-all duration-150"
                     >
                       <Settings2 size={14} />
                       <span>Settings</span>
                     </Link>
                     <Link
-                      href="/help"
+                      to="/help"
                       onClick={() => setMenuOpen(false)}
-                      className="flex gap-2 py-1.5 px-3 items-center text-foreground hover:bg-secondary hover:text-secondary2 rounded-lg transition-all duration-200"
+                      className="flex gap-2 py-1.5 px-3 items-center text-foreground hover:bg-foreground hover:text-canvas rounded-none transition-all duration-150"
                     >
                       <HelpCircle size={14} />
                       <span>Help & Support</span>
                     </Link>
                   </div>
 
-                  <div className="py-1 mt-1 border-t border-border">
+                  <div className="py-1 border-t border-border">
                     <div className="flex items-center gap-2 px-3 py-1.5 text-xs text-muted-foreground">
                       <ShieldCheck className="h-3.5 w-3.5 text-muted-foreground" />
                       <span>Customer Workspace</span>
                     </div>
                   </div>
 
-                  {/* Sign Out Button */}
+                  {/* Sign Out */}
                   <div className="border-t border-border pt-1">
-                    <form action={logoutAction}>
-                      <button
-                        type="submit"
-                        className="flex w-full items-center gap-2 rounded-lg! px-3 py-2 text-xs text-destructive transition-colors hover:bg-destructive/10 duration-200 cursor-pointer"
-                      >
-                        <LogOut className="h-3.5 w-3.5" />
-                        <span>Sign out</span>
-                      </button>
-                    </form>
+                    <Button2
+                      type="button"
+                      variant="ghost"
+                      onClick={handleSignOut}
+                      className="w-full justify-start h-8 px-3 text-xs text-destructive hover:bg-destructive hover:text-destructive-foreground dark:hover:bg-primary dark:hover:text-foreground cursor-pointer"
+                    >
+                      <LogOut className="h-3.5 w-3.5 mr-2" />
+                      <span>Sign out</span>
+                    </Button2>
                   </div>
                 </section>
               </>

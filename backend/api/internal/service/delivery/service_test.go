@@ -51,4 +51,28 @@ func TestDeliveryValidation(t *testing.T) {
 	if err != deliveryTypes.ErrNotAuthorized {
 		t.Errorf("expected ErrNotAuthorized, got %v", err)
 	}
+
+	// 7. Unauthorized GetApplicationStats
+	_, err = svc.GetApplicationStats(ctx, uuid.New().String())
+	if err != deliveryTypes.ErrNotAuthorized {
+		t.Errorf("expected ErrNotAuthorized, got %v", err)
+	}
+
+	// 8. Invalid App ID in GetApplicationStats
+	_, err = svc.GetApplicationStats(authCtx, "invalid-uuid")
+	if err != deliveryTypes.ErrInvalidId {
+		t.Errorf("expected ErrInvalidId, got %v", err)
+	}
+
+	// 9. Unauthorized GetEndpointStats
+	_, err = svc.GetEndpointStats(ctx, uuid.New().String(), uuid.New().String())
+	if err != deliveryTypes.ErrNotAuthorized {
+		t.Errorf("expected ErrNotAuthorized, got %v", err)
+	}
+
+	// 10. Invalid Endpoint ID in GetEndpointStats
+	_, err = svc.GetEndpointStats(authCtx, uuid.New().String(), "invalid-uuid")
+	if err != deliveryTypes.ErrInvalidId {
+		t.Errorf("expected ErrInvalidId, got %v", err)
+	}
 }

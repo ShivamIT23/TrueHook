@@ -5,6 +5,9 @@ import (
 	_ "embed"
 	"fmt"
 	"log"
+	"os"
+	"strconv"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -67,6 +70,16 @@ var Migrations = []Migration{
 			ON CONFLICT (email) DO NOTHING;
 		`,
 	},
+	{
+		Version:     "20261125_000001_add_idempotency_key_to_events",
+		Description: "Add idempotency_key column and unique index to events table",
+		SQL: `
+			ALTER TABLE events ADD COLUMN IF NOT EXISTS idempotency_key VARCHAR(255);
+			CREATE UNIQUE INDEX IF NOT EXISTS idx_events_app_idempotency 
+			ON events(application_id, idempotency_key) 
+			WHERE idempotency_key IS NOT NULL;
+		`,
+	},
 }
 
 // Connect establishes a connection to the PostgreSQL database using the provided connection string.
@@ -80,6 +93,19 @@ func Connect(ctx context.Context, connString string) (*pgxpool.Pool, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to parse database configuration: %w", err)
 	}
+
+	// Production pool tuning
+	maxConns := int32(25)
+	if envMax := os.Getenv("DATABASE_MAX_CONNS"); envMax != "" {
+		if val, err := strconv.Atoi(envMax); err == nil && val > 0 {
+			maxConns = int32(val)
+		}
+	}
+	config.MaxConns = maxConns
+	config.MinConns = 5
+	config.MaxConnLifetime = 1 * time.Hour
+	config.MaxConnIdleTime = 15 * time.Minute
+	config.HealthCheckPeriod = 1 * time.Minute
 
 	pool, err := pgxpool.NewWithConfig(ctx, config)
 	if err != nil {

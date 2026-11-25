@@ -1,0 +1,35 @@
+# ==========================================
+# TrueHook API — Multi-Stage Production Image
+# ==========================================
+FROM golang:1.26-alpine AS builder
+
+WORKDIR /workspace
+
+RUN apk add --no-cache git ca-certificates tzdata
+
+COPY go.work go.work.sum ./
+COPY packages/ packages/
+COPY api/ api/
+
+WORKDIR /workspace/api
+RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-w -s" -o /app/truehook-api ./cmd/api
+
+# ------------------------------------------
+# Runtime Stage
+# ------------------------------------------
+FROM alpine:3.21
+
+RUN apk --no-cache add ca-certificates tzdata
+
+WORKDIR /app
+COPY --from=builder /app/truehook-api /app/truehook-api
+
+# Run as non-root user for security
+USER 65534:65534
+
+EXPOSE 8080
+
+HEALTHCHECK --interval=10s --timeout=3s --retries=3 \
+  CMD wget -qO- http://127.0.0.1:8080/livez || exit 1
+
+ENTRYPOINT ["/app/truehook-api"]

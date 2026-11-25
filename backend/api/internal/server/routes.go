@@ -1,7 +1,10 @@
 package server
 
 import (
+	"context"
+	"fmt"
 	"net/http"
+	"time"
 
 	"github.com/ShivamIT23/TrueHook/backend/api/internal/config"
 	adminRoutes "github.com/ShivamIT23/TrueHook/backend/api/internal/routes/admin"
@@ -23,10 +26,16 @@ import (
 	eventTypeHandler "github.com/ShivamIT23/TrueHook/backend/api/internal/handlers/event-type"
 	userHandler "github.com/ShivamIT23/TrueHook/backend/api/internal/handlers/user"
 	"github.com/ShivamIT23/TrueHook/backend/packages/common/response"
+	"github.com/ShivamIT23/TrueHook/backend/packages/database/core"
+	customNats "github.com/ShivamIT23/TrueHook/backend/packages/nats"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // RouterConfig contains dependencies required to assemble all routes.
 type RouterConfig struct {
+	Repo               *core.Queries
+	DBPool             *pgxpool.Pool
+	NatsClient         *customNats.Client
 	AdminHandler       *adminHandler.Handler
 	APIHandler         *apiHandler.Handler
 	AuthHandler        *authHandler.Handler
@@ -44,7 +53,7 @@ func NewRouter(cfg RouterConfig) *http.ServeMux {
 
 	jwt_secret := config.AppConfig.JWT_SECRET
 
-	// Root & Health check endpoints
+	// Root endpoint
 	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
 		response.Success(w, http.StatusOK, "TrueHook API is running", map[string]string{
 			"version": "v1",
@@ -52,11 +61,50 @@ func NewRouter(cfg RouterConfig) *http.ServeMux {
 		})
 	})
 
-	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
-		response.Success(w, http.StatusOK, "TrueHook API Health is in Peak Condition", map[string]string{
-			"status": "healthy",
+	// Liveness probe (cheap check for process vitality)
+	mux.HandleFunc("GET /livez", func(w http.ResponseWriter, r *http.Request) {
+		response.Success(w, http.StatusOK, "TrueHook process is alive", map[string]string{
+			"status": "alive",
 		})
 	})
+
+	// Readiness probe & Deep health check (checks DB connection pool and NATS broker)
+	checkHealth := func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+		defer cancel()
+
+		dbStatus := "healthy"
+		if cfg.DBPool != nil {
+			if err := cfg.DBPool.Ping(ctx); err != nil {
+				dbStatus = fmt.Sprintf("unhealthy: %v", err)
+			}
+		}
+
+		natsStatus := "healthy"
+		if cfg.NatsClient != nil && cfg.NatsClient.Conn() != nil {
+			if !cfg.NatsClient.Conn().IsConnected() {
+				natsStatus = "disconnected"
+			}
+		}
+
+		isHealthy := dbStatus == "healthy" && natsStatus == "healthy"
+		if !isHealthy {
+			response.Fail(w, http.StatusServiceUnavailable, "Service dependencies unhealthy", map[string]string{
+				"database": dbStatus,
+				"nats":     natsStatus,
+			}, "DEPENDENCY_UNHEALTHY")
+			return
+		}
+
+		response.Success(w, http.StatusOK, "TrueHook API dependencies healthy", map[string]string{
+			"status":   "healthy",
+			"database": dbStatus,
+			"nats":     natsStatus,
+		})
+	}
+
+	mux.HandleFunc("GET /healthz", checkHealth)
+	mux.HandleFunc("GET /readyz", checkHealth)
 
 	// Register module routes
 	if cfg.AdminHandler != nil {
@@ -78,7 +126,7 @@ func NewRouter(cfg RouterConfig) *http.ServeMux {
 		eventTypeRoutes.EventTypeRoutes(mux, cfg.EventTypeHandler, jwt_secret)
 	}
 	if cfg.EventHandler != nil {
-		eventRoutes.EventRoutes(mux, cfg.EventHandler, jwt_secret)
+		eventRoutes.EventRoutes(mux, cfg.EventHandler, jwt_secret, cfg.Repo)
 	}
 	if cfg.DeliveryHandler != nil {
 		deliveryRoutes.DeliveryRoutes(mux, cfg.DeliveryHandler, jwt_secret)

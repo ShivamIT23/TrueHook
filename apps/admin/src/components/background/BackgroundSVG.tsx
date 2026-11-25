@@ -280,9 +280,9 @@ export function BackgroundSVG() {
             gradientUnits="userSpaceOnUse"
             gradientTransform="translate(864 558.5) rotate(90) scale(558.5 864)"
           >
-            <stop stopColor="#111111" stopOpacity="0.2" />
-            <stop offset="0.95" stopColor="#111111" stopOpacity="0.5" />
-            <stop offset="1" stopColor="#111111" />
+            <stop stopColor="#010412" stopOpacity="0.2" />
+            <stop offset="0.95" stopColor="#010412" stopOpacity="0.5" />
+            <stop offset="1" stopColor="#010412" />
           </radialGradient>
           <clipPath id="clip0_236_14820">
             <rect width="1728" height="1117" fill="white" />

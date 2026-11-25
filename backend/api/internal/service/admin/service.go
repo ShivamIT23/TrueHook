@@ -12,17 +12,20 @@ import (
 	"github.com/ShivamIT23/TrueHook/backend/packages/database/core"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"golang.org/x/crypto/bcrypt"
 )
 
 type service struct {
 	repo      *core.Queries
+	pool      *pgxpool.Pool
 	jwtSecret string
 }
 
-func NewService(repo *core.Queries, jwtSecret string) adminTypes.Service {
+func NewService(repo *core.Queries, pool *pgxpool.Pool, jwtSecret string) adminTypes.Service {
 	return &service{
 		repo:      repo,
+		pool:      pool,
 		jwtSecret: jwtSecret,
 	}
 }

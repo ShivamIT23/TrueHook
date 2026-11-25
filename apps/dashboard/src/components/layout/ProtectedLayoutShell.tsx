@@ -4,7 +4,7 @@ import { useState } from "react";
 import { DashboardHeader } from "@/components/layout/DashboardHeader";
 import { Sidebar } from "@/components/layout/Sidebar";
 import type { AuthUser } from "@/lib/types";
-import type { Application } from "@/modules/applications/types";
+import type { Application } from "@/types";
 
 export interface ProtectedLayoutShellProps {
   children: React.ReactNode;
@@ -22,8 +22,9 @@ export function ProtectedLayoutShell({
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const [isDesktopCollapsed, setIsDesktopCollapsed] = useState(false);
 
+
   return (
-    <div className="flex min-h-screen bg-background text-foreground">
+    <div className="flex h-screen max-h-screen overflow-hidden bg-background text-foreground">
       {/* Mobile Backdrop */}
       {isMobileOpen && (
         <button
@@ -44,15 +45,12 @@ export function ProtectedLayoutShell({
       />
 
       {/* Main Content Column */}
-      <div className="flex flex-1 flex-col min-w-0">
+      <div className="flex flex-1 flex-col min-w-0 h-screen max-h-screen overflow-hidden">
         <DashboardHeader
-          user={user}
-          application={application}
-          applications={applications}
           onToggleMobileSidebar={() => setIsMobileOpen(true)}
           showLogo={false}
         />
-        <main className="flex-1 overflow-y-auto">{children}</main>
+        <main className="flex-1 min-h-0 overflow-y-auto custom-scrollbar">{children}</main>
       </div>
     </div>
   );

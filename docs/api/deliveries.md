@@ -118,3 +118,39 @@ Inspect individual HTTP attempt records.
 - **List Attempts**: `GET /api/v1/application/{application_id}/deliveries/{delivery_id}/attempts`
 - **Get Attempt Details**: `GET /api/v1/application/{application_id}/deliveries/{delivery_id}/attempts/{attempt_id}`
 - **Record Attempt**: `POST /api/v1/application/{application_id}/deliveries/{delivery_id}/attempts`
+
+---
+
+## 5. Delivery Statistics API
+
+Retrieves aggregated delivery metrics (success count, failed count, pending count, retrying count, success rate %).
+
+### Application Delivery Stats
+- **Method**: `GET`
+- **Path**: `/api/v1/application/{application_id}/stats`
+
+### Endpoint Delivery Stats
+- **Method**: `GET`
+- **Path**: `/api/v1/application/{application_id}/endpoints/{endpoint_id}/stats`
+
+#### Response (`200 OK`)
+```json
+{
+  "status": true,
+  "message": "Application delivery statistics retrieved successfully",
+  "data": {
+    "total_count": 1500,
+    "success_count": 1475,
+    "failed_count": 15,
+    "pending_count": 5,
+    "retrying_count": 5,
+    "success_rate": 98.33,
+    "by_status": {
+      "success": 1475,
+      "failed": 15,
+      "pending": 5,
+      "retrying": 5
+    }
+  }
+}
+```

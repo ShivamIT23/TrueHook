@@ -15,6 +15,7 @@ type Service interface {
 	UpdateEndpoint(ctx context.Context, req UpdateEndpointRequest) (*EndpointResponse, error)
 	GetEndpoints(ctx context.Context, req GetEndpointsRequest) (*EndpointsResponse, error)
 	DeleteEndpoint(ctx context.Context, req *http.Request) (*EndpointResponse, error)
+	RotateSecret(ctx context.Context, applicationId, endpointId string) (*EndpointResponse, error)
 	GetEndpointEventTypes(ctx context.Context, applicationId, endpointId string) ([]core.EventType, error)
 	AddEndpointEventType(ctx context.Context, applicationId, endpointId, eventTypeId string) error
 	RemoveEndpointEventType(ctx context.Context, applicationId, endpointId, eventTypeId string) error

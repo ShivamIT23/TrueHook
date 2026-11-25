@@ -33,7 +33,20 @@ The central component design system package (`@truehook/ui`) for TrueHook applic
 
 ---
 
-## 4. Documentation Protocol
+## 4. Component Interaction & Usage Rules
+
+1. **Button Hover Color Inversion Switch**:
+   - All buttons must invert their foreground text `color` and `background-color` on `:hover` unless an explicit new style/class is provided.
+2. **Button Hover Scale**:
+   - On hover, buttons and interactive controls must scale **0.05 times larger** (`scale(1.05)` / `hover:scale-105`) with smooth transitions (`transition-all duration-150` or `duration-200`) and active press scale feedback (`active:scale-[0.98]`).
+3. **Close / "X" Button Standard**:
+   - All close and dismiss buttons must be used from `@truehook/ui/components/ui/x-button` (`XButton`). Never build ad-hoc `<button><X /></button>` implementations.
+4. **Select Standard**:
+   - All select dropdowns must be imported from `@truehook/ui/components/ui/select` (`Select` / `CustomSelect`) or `native-select`. Never use unstyled raw `<select>` tags in application views.
+
+---
+
+## 5. Documentation Protocol
 
 When adding or modifying a UI primitive in `@truehook/ui`:
 1. Register its props interface, variants, and purpose in `docs/frontend/components.md`.

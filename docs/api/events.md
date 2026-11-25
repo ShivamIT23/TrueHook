@@ -10,7 +10,9 @@ Publishes a new event for the specified application.
 
 - **Method**: `POST`
 - **Path**: `/api/v1/application/{application_id}/events` (or `/application/{application_id}/events`)
-- **Authentication**: Bearer JWT (`Authorization: Bearer <token>`)
+- **Authentication**: Bearer JWT (`Authorization: Bearer <token>`) or API Key (`X-API-Key: th_live_...`)
+- **Headers**:
+  - `Idempotency-Key` (optional, string): Unique client request identifier (e.g., UUID or internal transaction ID). When provided, duplicate calls return the existing event response without scheduling redundant webhook deliveries.
 
 ### Request Body
 ```json
@@ -20,11 +22,12 @@ Publishes a new event for the specified application.
     "event": "order.completed",
     "order_id": "ord_99812",
     "amount_cents": 4900
-  }
+  },
+  "idempotency_key": "req_ord_99812_attempt1"
 }
 ```
 
-### Response (`201 Created`)
+### Response (`201 Created` - Initial Publish)
 ```json
 {
   "status": true,
@@ -39,7 +42,9 @@ Publishes a new event for the specified application.
       "order_id": "ord_99812",
       "amount_cents": 4900
     },
+    "idempotency_key": "req_ord_99812_attempt1",
     "deliveries_count": 2,
+    "is_replay": false,
     "created_at": "2026-11-11T22:30:00Z",
     "deliveries": [
       {
@@ -54,6 +59,12 @@ Publishes a new event for the specified application.
   }
 }
 ```
+
+### Response (`200 OK` - Idempotent Replay)
+When the same `Idempotency-Key` is sent for the same application:
+- Header: `Idempotent-Replay: true`
+- Status: `200 OK`
+- Body: Contains the existing event, its persisted deliveries, and `"is_replay": true`. No duplicate delivery tasks are queued.
 
 ---
 

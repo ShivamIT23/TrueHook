@@ -58,6 +58,16 @@ func TimestampToTime(ts pgtype.Timestamptz) time.Time {
 	return ts.Time
 }
 
+func TimeToTimestamp(t time.Time) pgtype.Timestamptz {
+	if t.IsZero() {
+		return pgtype.Timestamptz{Valid: false}
+	}
+	return pgtype.Timestamptz{
+		Time:  t,
+		Valid: true,
+	}
+}
+
 func StringToText(value string) pgtype.Text {
 	return pgtype.Text{
 		String: value,

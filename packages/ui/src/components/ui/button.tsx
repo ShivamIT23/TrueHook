@@ -1,36 +1,36 @@
 import { Button as ButtonPrimitive } from "@base-ui/react/button"
 import { cva, type VariantProps } from "class-variance-authority"
-import { cn } from "cn"
+import { cn } from "../../lib/utils"
 
 const buttonVariants = cva(
-  "group/button inline-flex shrink-0 items-center justify-center rounded-xl border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-all duration-150 outline-none select-none hover:-translate-y-0.5 hover:shadow-md active:translate-y-0 active:scale-[0.98] active:shadow-none disabled:pointer-events-none disabled:opacity-50 disabled:transform-none disabled:shadow-none cursor-pointer [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "group/button inline-flex shrink-0 items-center justify-center rounded-none border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transform-gpu transition-all duration-200 ease-out outline-none select-none hover:scale-105 active:scale-[0.98] active:duration-75 active:shadow-none disabled:pointer-events-none disabled:opacity-50 disabled:transform-none disabled:shadow-none cursor-pointer [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
         default:
-          "bg-primary text-primary-foreground hover:bg-[#B83D0E] hover:shadow-[0_4px_14px_rgba(217,84,30,0.35)]",
+          "bg-primary text-primary-foreground hover:bg-[#B83D0E]",
         secondary:
-          "bg-secondary text-secondary-foreground hover:bg-[#B83D0E] hover:shadow-[0_4px_14px_rgba(217,84,30,0.35)]",
+          "bg-secondary text-secondary-foreground hover:bg-[#B83D0E]",
         outline:
-          "border-border bg-canvas text-foreground hover:bg-[#E8E2D5] hover:border-foreground/40 hover:shadow-xs",
+          "border-border bg-canvas text-foreground shadow-none hover:bg-[#E8E2D5] dark:hover:bg-[#1e1e1e] hover:shadow-xs",
         ghost:
-          "text-foreground hover:bg-[#E8E2D5] hover:text-foreground",
+          "text-foreground hover:bg-[#E8E2D5] dark:hover:bg-[#1e1e1e] hover:text-foreground",
         destructive:
-          "bg-destructive text-destructive-foreground hover:bg-[#B83D0E] hover:shadow-[0_4px_14px_rgba(217,84,30,0.35)]",
+          "bg-destructive text-destructive-foreground hover:bg-[#B83D0E]",
         link:
           "text-primary underline-offset-4 hover:underline hover:opacity-80",
       },
       size: {
         default:
           "h-8 gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
-        xs: "h-6 gap-1 rounded-[min(var(--radius-md),10px)] px-2 text-xs in-data-[slot=button-group]:rounded-lg has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3",
-        sm: "h-7 gap-1 rounded-[min(var(--radius-md),12px)] px-2.5 text-[0.8rem] in-data-[slot=button-group]:rounded-lg has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3.5",
+        xs: "h-6 gap-1 px-2 text-xs has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3",
+        sm: "h-7 gap-1 px-2.5 text-[0.8rem] has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3.5",
         lg: "h-9 gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
         icon: "size-8",
         "icon-xs":
-          "size-6 rounded-[min(var(--radius-md),10px)] in-data-[slot=button-group]:rounded-lg [&_svg:not([class*='size-'])]:size-3",
+          "size-6 [&_svg:not([class*='size-'])]:size-3",
         "icon-sm":
-          "size-7 rounded-[min(var(--radius-md),12px)] in-data-[slot=button-group]:rounded-lg",
+          "size-7",
         "icon-lg": "size-9",
       },
     },
@@ -57,3 +57,4 @@ function Button({
 }
 
 export { Button, buttonVariants }
+export { Button2, button2Variants } from "./button2"

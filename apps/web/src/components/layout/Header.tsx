@@ -80,19 +80,14 @@ export function Header({
             priority
           />
           {/* Dark mode logo */}
-          <div className="hidden dark:flex items-center gap-2">
-            <Image
-              src="/small-logo-white.png"
-              alt="TrueHook Logo"
-              width={36}
-              height={36}
-              className="h-8 w-8 object-contain"
-              priority
-            />
-            <span className="text-lg font-bold tracking-tight text-foreground font-sans">
-              TrueHook
-            </span>
-          </div>
+          <Image
+            src="/logo_dark.png"
+            alt="TrueHook Logo"
+            width={600}
+            height={400}
+            className="h-9 w-auto object-contain transition-transform duration-200 hidden dark:block"
+            priority
+          />
         </Link>
 
         {/* Desktop Navigation */}

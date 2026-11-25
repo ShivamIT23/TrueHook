@@ -147,7 +147,7 @@ func scanEndpoint(ep core.Endpoint, dest ...interface{}) error {
 }
 
 func TestCreateEndpoint_ValidationAndAuth(t *testing.T) {
-	s := NewService(nil)
+	s := NewService(nil, "")
 	validUserID := uuid.New()
 	validAppID := uuid.New().String()
 	authedCtx := authContext(validUserID)
@@ -231,7 +231,7 @@ func TestCreateEndpoint_RepositoryFlows(t *testing.T) {
 			},
 		}
 
-		s := NewService(core.New(mockDB))
+		s := NewService(core.New(mockDB), "test-encryption-key-32bytes-long!")
 		_, err := s.CreateEndpoint(ctx, endpointTypes.CreateEndpointRequest{
 			ApplicationId: appID.String(),
 			Url:           "https://example.com/webhook",
@@ -271,7 +271,7 @@ func TestCreateEndpoint_RepositoryFlows(t *testing.T) {
 			},
 		}
 
-		s := NewService(core.New(mockDB))
+		s := NewService(core.New(mockDB), "test-encryption-key-32bytes-long!")
 		resp, err := s.CreateEndpoint(ctx, endpointTypes.CreateEndpointRequest{
 			ApplicationId: appID.String(),
 			Url:           "https://example.com/webhook",
@@ -292,7 +292,7 @@ func TestUpdateEndpoint_ValidationAndFlows(t *testing.T) {
 	ctx := authContext(userID)
 
 	t.Run("empty id", func(t *testing.T) {
-		s := NewService(nil)
+		s := NewService(nil, "")
 		_, err := s.UpdateEndpoint(ctx, endpointTypes.UpdateEndpointRequest{
 			Id:  "",
 			Url: "https://example.com/webhook",
@@ -303,7 +303,7 @@ func TestUpdateEndpoint_ValidationAndFlows(t *testing.T) {
 	})
 
 	t.Run("invalid url", func(t *testing.T) {
-		s := NewService(nil)
+		s := NewService(nil, "")
 		_, err := s.UpdateEndpoint(ctx, endpointTypes.UpdateEndpointRequest{
 			Id:  epID.String(),
 			Url: "invalid-url",
@@ -314,7 +314,7 @@ func TestUpdateEndpoint_ValidationAndFlows(t *testing.T) {
 	})
 
 	t.Run("unauthorized context", func(t *testing.T) {
-		s := NewService(nil)
+		s := NewService(nil, "")
 		_, err := s.UpdateEndpoint(context.Background(), endpointTypes.UpdateEndpointRequest{
 			Id:  epID.String(),
 			Url: "https://example.com/webhook",
@@ -335,7 +335,7 @@ func TestUpdateEndpoint_ValidationAndFlows(t *testing.T) {
 			},
 		}
 
-		s := NewService(core.New(mockDB))
+		s := NewService(core.New(mockDB), "test-encryption-key-32bytes-long!")
 		_, err := s.UpdateEndpoint(ctx, endpointTypes.UpdateEndpointRequest{
 			Id:  epID.String(),
 			Url: "https://example.com/webhook-updated",
@@ -367,7 +367,7 @@ func TestUpdateEndpoint_ValidationAndFlows(t *testing.T) {
 			},
 		}
 
-		s := NewService(core.New(mockDB))
+		s := NewService(core.New(mockDB), "test-encryption-key-32bytes-long!")
 		resp, err := s.UpdateEndpoint(ctx, endpointTypes.UpdateEndpointRequest{
 			Id:      epID.String(),
 			Url:     "https://example.com/webhook-updated",
@@ -388,7 +388,7 @@ func TestDeleteEndpoint_Flows(t *testing.T) {
 	ctx := authContext(userID)
 
 	t.Run("missing id", func(t *testing.T) {
-		s := NewService(nil)
+		s := NewService(nil, "")
 		req := httptest.NewRequest(http.MethodDelete, "/api/v1/application/123/endpoint/", nil)
 		_, err := s.DeleteEndpoint(ctx, req)
 		if !errors.Is(err, endpointTypes.ErrInvalidId) {
@@ -397,7 +397,7 @@ func TestDeleteEndpoint_Flows(t *testing.T) {
 	})
 
 	t.Run("unauthorized", func(t *testing.T) {
-		s := NewService(nil)
+		s := NewService(nil, "")
 		req := httptest.NewRequest(http.MethodDelete, "/api/v1/application/123/endpoint/"+epID.String(), nil)
 		req.SetPathValue("endpoint_id", epID.String())
 		_, err := s.DeleteEndpoint(context.Background(), req)
@@ -417,7 +417,7 @@ func TestDeleteEndpoint_Flows(t *testing.T) {
 			},
 		}
 
-		s := NewService(core.New(mockDB))
+		s := NewService(core.New(mockDB), "test-encryption-key-32bytes-long!")
 		req := httptest.NewRequest(http.MethodDelete, "/api/v1/application/123/endpoint/"+epID.String(), nil)
 		req.SetPathValue("endpoint_id", epID.String())
 		_, err := s.DeleteEndpoint(ctx, req)
@@ -447,7 +447,7 @@ func TestDeleteEndpoint_Flows(t *testing.T) {
 			},
 		}
 
-		s := NewService(core.New(mockDB))
+		s := NewService(core.New(mockDB), "test-encryption-key-32bytes-long!")
 		req := httptest.NewRequest(http.MethodDelete, "/api/v1/application/123/endpoint/"+epID.String(), nil)
 		req.SetPathValue("endpoint_id", epID.String())
 		resp, err := s.DeleteEndpoint(ctx, req)
@@ -466,7 +466,7 @@ func TestGetEndpoints_Flows(t *testing.T) {
 	ctx := authContext(userID)
 
 	t.Run("unauthorized", func(t *testing.T) {
-		s := NewService(nil)
+		s := NewService(nil, "")
 		_, err := s.GetEndpoints(context.Background(), endpointTypes.GetEndpointsRequest{
 			ApplicationId: appID.String(),
 		})
@@ -476,7 +476,7 @@ func TestGetEndpoints_Flows(t *testing.T) {
 	})
 
 	t.Run("invalid app id", func(t *testing.T) {
-		s := NewService(nil)
+		s := NewService(nil, "")
 		_, err := s.GetEndpoints(ctx, endpointTypes.GetEndpointsRequest{
 			ApplicationId: "not-a-uuid",
 		})
@@ -496,7 +496,7 @@ func TestGetEndpoints_Flows(t *testing.T) {
 			},
 		}
 
-		s := NewService(core.New(mockDB))
+		s := NewService(core.New(mockDB), "test-encryption-key-32bytes-long!")
 		_, err := s.GetEndpoints(ctx, endpointTypes.GetEndpointsRequest{
 			ApplicationId: appID.String(),
 		})
@@ -529,7 +529,7 @@ func TestGetEndpoints_Flows(t *testing.T) {
 			},
 		}
 
-		s := NewService(core.New(mockDB))
+		s := NewService(core.New(mockDB), "test-encryption-key-32bytes-long!")
 		resp, err := s.GetEndpoints(ctx, endpointTypes.GetEndpointsRequest{
 			ApplicationId: appID.String(),
 		})
@@ -538,6 +538,82 @@ func TestGetEndpoints_Flows(t *testing.T) {
 		}
 		if resp == nil || len(resp.Endpoints) != 1 {
 			t.Fatalf("unexpected response: %+v", resp)
+		}
+	})
+}
+
+func TestRotateSecret_Flows(t *testing.T) {
+	userID := uuid.New()
+	appID := uuid.New()
+	epID := uuid.New()
+	ctx := authContext(userID)
+
+	t.Run("unauthorized", func(t *testing.T) {
+		s := NewService(nil, "")
+		_, err := s.RotateSecret(context.Background(), appID.String(), epID.String())
+		if !errors.Is(err, endpointTypes.ErrNotAuthorized) {
+			t.Fatalf("expected %v, got %v", endpointTypes.ErrNotAuthorized, err)
+		}
+	})
+
+	t.Run("invalid id", func(t *testing.T) {
+		s := NewService(nil, "")
+		_, err := s.RotateSecret(ctx, appID.String(), "not-a-uuid")
+		if !errors.Is(err, endpointTypes.ErrInvalidId) {
+			t.Fatalf("expected %v, got %v", endpointTypes.ErrInvalidId, err)
+		}
+	})
+
+	t.Run("endpoint not found", func(t *testing.T) {
+		mockDB := &mockDBTX{
+			queryRowFunc: func(ctx context.Context, query string, args ...interface{}) pgx.Row {
+				return mockRow{
+					scanFunc: func(dest ...interface{}) error {
+						return pgx.ErrNoRows
+					},
+				}
+			},
+		}
+
+		s := NewService(core.New(mockDB), "test-encryption-key-32bytes-long!")
+		_, err := s.RotateSecret(ctx, appID.String(), epID.String())
+		if !errors.Is(err, endpointTypes.ErrEndpointNotFound) {
+			t.Fatalf("expected %v, got %v", endpointTypes.ErrEndpointNotFound, err)
+		}
+	})
+
+	t.Run("successful rotation", func(t *testing.T) {
+		now := time.Now().UTC()
+		mockDB := &mockDBTX{
+			queryRowFunc: func(ctx context.Context, query string, args ...interface{}) pgx.Row {
+				return mockRow{
+					scanFunc: func(dest ...interface{}) error {
+						return scanEndpoint(core.Endpoint{
+							ID:              core.UUIDTOPgUUID(epID),
+							ApplicationID:   core.UUIDTOPgUUID(appID),
+							Url:             "https://example.com/webhook",
+							SecretEncrypted: "whsec_original",
+							Enabled:         true,
+							CreatedAt:       timeToTimestamptz(now),
+						}, dest...)
+					},
+				}
+			},
+			execFunc: func(ctx context.Context, query string, args ...interface{}) (pgconn.CommandTag, error) {
+				return pgconn.CommandTag{}, nil
+			},
+			queryFunc: func(ctx context.Context, query string, args ...interface{}) (pgx.Rows, error) {
+				return &mockRows{}, nil
+			},
+		}
+
+		s := NewService(core.New(mockDB), "test-encryption-key-32bytes-long!")
+		resp, err := s.RotateSecret(ctx, appID.String(), epID.String())
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if resp == nil || resp.SecretEncrypted == "whsec_original" {
+			t.Fatalf("expected new rotated secret, got: %+v", resp)
 		}
 	})
 }

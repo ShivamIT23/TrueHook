@@ -78,7 +78,7 @@ function ToastGlyph({ state }: { state: ToastState }) {
           <Loader2Icon
             className="h-4 w-4 animate-spin text-muted-foreground"
             aria-hidden="true"
-            stroke="#111111a6"
+            stroke="#010412a6"
           />
         </span>
       );
@@ -196,49 +196,95 @@ function ToastPill({
   );
 }
 
+export const toastStyles = `
+.toast-container {
+  position: fixed !important;
+  top: 1.25rem !important;
+  left: 0 !important;
+  right: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  pointer-events: none !important;
+  z-index: 9999 !important;
+}
+
+.toast-pill {
+  pointer-events: auto !important;
+  background-color: var(--card) !important;
+  color: var(--card-foreground) !important;
+  border: 1px solid var(--border) !important;
+  box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.08), 0 2px 6px -1px rgba(0, 0, 0, 0.04) !important;
+  backdrop-filter: blur(8px) !important;
+  -webkit-backdrop-filter: blur(8px) !important;
+}
+
+.toast-detail {
+  transition: padding var(--toast-morph-duration) var(--toast-morph-ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast-pill,
+  .toast-detail {
+    transition: none;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+.toast-pill {
+    background: var(--popover);
+    backdrop-filter: none;
+  }
+}
+`;
+
 function ToastStack({
   cards,
 }: {
   cards: { id: string; render: (behind: boolean) => ReactNode }[];
 }) {
   return (
-    <div
-      data-slot="toasts"
-      aria-live="polite"
-      className="toast-container fixed inset-x-0 top-5 z-[9999] pointer-events-none flex flex-col items-center justify-start gap-2 px-4"
-      style={{
-        position: "fixed",
-        top: "1.25rem",
-        left: 0,
-        right: 0,
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        justifyContent: "flex-start",
-        pointerEvents: "none",
-        zIndex: 9999,
-      }}
-    >
-      <AnimatePresence mode="popLayout">
-        {cards.map((card, index) => (
-          <motion.div
-            key={card.id}
-            initial={{ opacity: 0, y: -20, scale: 0.95 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{
-              opacity: 0,
-              y: -16,
-              scale: 0.95,
-              transition: { duration: 0.15 },
-            }}
-            transition={{ type: "spring", stiffness: 450, damping: 30 }}
-            className="flex items-center justify-center pointer-events-auto"
-          >
-            {card.render(index > 0)}
-          </motion.div>
-        ))}
-      </AnimatePresence>
-    </div>
+    <>
+      <style dangerouslySetInnerHTML={{ __html: toastStyles }} />
+      <div
+        data-slot="toasts"
+        aria-live="polite"
+        className="toast-container fixed inset-x-0 top-5 z-[9999] pointer-events-none flex flex-col items-center justify-start gap-2 px-4"
+        style={{
+          position: "fixed",
+          top: "1.25rem",
+          left: 0,
+          right: 0,
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          justifyContent: "flex-start",
+          pointerEvents: "none",
+          zIndex: 9999,
+        }}
+      >
+        <AnimatePresence mode="popLayout">
+          {cards.map((card, index) => (
+            <motion.div
+              key={card.id}
+              initial={{ opacity: 0, y: -20, scale: 0.95 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{
+                opacity: 0,
+                y: -16,
+                scale: 0.95,
+                transition: { duration: 0.15 },
+              }}
+              transition={{ type: "spring", stiffness: 450, damping: 30 }}
+              className="flex items-center justify-center pointer-events-auto"
+            >
+              {card.render(index > 0)}
+            </motion.div>
+          ))}
+        </AnimatePresence>
+      </div>
+    </>
   );
 }
 

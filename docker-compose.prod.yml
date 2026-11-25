@@ -1,0 +1,89 @@
+# ==============================================================================
+# TrueHook — Production Docker Compose Orchestration
+# ==============================================================================
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: truehook-postgres
+    restart: always
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-truehook}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_this_in_production}
+      POSTGRES_DB: ${POSTGRES_DB:-truehook}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-truehook} -d ${POSTGRES_DB:-truehook}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  nats:
+    image: nats:2.11-alpine
+    container_name: truehook-nats
+    restart: always
+    command: ["-js", "-sd", "/data"]
+    ports:
+      - "4222:4222"
+      - "8222:8222"
+    volumes:
+      - nats_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8222/varz || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.api
+    container_name: truehook-api
+    restart: always
+    environment:
+      GO_PROD: "true"
+      API_PORT: "8080"
+      DATABASE_URL: postgres://${POSTGRES_USER:-truehook}:${POSTGRES_PASSWORD:-change_this_in_production}@postgres:5432/${POSTGRES_DB:-truehook}?sslmode=disable
+      DATABASE_MAX_CONNS: "25"
+      NATS_URL: nats://nats:4222
+      JWT_SECRET: ${JWT_SECRET:-generate_secure_random_64_byte_key_for_prod}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:-generate_secure_random_32_byte_key_for_prod}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-https://dashboard.truehook.io,https://admin.truehook.io}
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      nats:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/healthz || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+  worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.worker
+    container_name: truehook-worker
+    restart: always
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-truehook}:${POSTGRES_PASSWORD:-change_this_in_production}@postgres:5432/${POSTGRES_DB:-truehook}?sslmode=disable
+      DATABASE_MAX_CONNS: "15"
+      NATS_URL: nats://nats:4222
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:-generate_secure_random_32_byte_key_for_prod}
+      WORKER_CONCURRENCY: "20"
+      MAX_ATTEMPTS: "5"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      nats:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
+  nats_data:

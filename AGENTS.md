@@ -30,11 +30,9 @@ Think of TrueHook as a simplified Svix-style webhook delivery platform.
 
 ### Frontend Applications
 
-- `apps/web`: Public website, landing pages, public documentation, and authentication flows (signin, signup).
-- `apps/dashboard`: Customer portal for authenticated users (applications, endpoints, event streams, delivery attempt logs, replay triggers, metrics).
-- `apps/admin`: Internal administration console exclusively for TrueHook company operators (system configuration, cross-tenant management, frontend updates, and operational controls).
-
-All frontend apps are built with Next.js, React, TypeScript, and Tailwind CSS.
+- `apps/web`: Public website, landing pages, public documentation, and authentication flows (Next.js 16 App Router, React, TypeScript, Tailwind CSS).
+- `apps/dashboard`: Customer portal for authenticated users (React 19 SPA with Vite, React Router, TanStack Query, TanStack Form, Zod, Zustand, TypeScript, and Tailwind CSS).
+- `apps/admin`: Internal administration console exclusively for TrueHook company operators (React 19 SPA with Vite, React Router, TypeScript, and Tailwind CSS).
 
 ### Monorepo
 
@@ -208,10 +206,15 @@ Applies to all frontend applications (`apps/web`, `apps/dashboard`, `apps/admin`
   - `apps/admin`: Internal company console exclusively for TrueHook operators to update frontend settings, manage tenants, and inspect system health.
 - Use TypeScript strict mode with explicit interfaces for all component props.
 - Keep the code modular across all frontend apps:
-  - Primitive UI components live in `src/component/ui/` (e.g., Button, Input, Card, Badge, Modal). These must be generic, reusable, accessible, and free of business logic.
-  - Domain/feature modules live in `src/modules/<feature>/` (e.g., auth, endpoints, events, deliveries, metrics, admin-controls). Keep module-specific components, hooks, schemas, and state encapsulated.
-  - Shared layout components live in `src/component/` (e.g., navigation, sidebar, backgrounds).
-  - Next.js App Router route files (`src/app/**/page.tsx`) must remain minimal page shells that purely compose modules and UI primitives.
+  - **Framework Architecture Separation**:
+    - **Next.js Apps (`apps/web`)**: Follows `nextjs-system-architecture`. Thin route page shells live in `src/app/**/page.tsx`, composing feature domain modules in `src/modules/<feature>/`.
+    - **React SPA Apps (`apps/dashboard`, `apps/admin`)**: Follows `react-system-architecture`. Routes live in `src/app/router/routes/<RouteName>/` with thin orchestrators (`index.tsx`), co-located presentation components in `src/app/router/routes/<RouteName>/components/`, and route-specific hooks in `src/app/router/routes/<RouteName>/hooks/`. **Never use a `src/modules/` folder in React SPAs.**
+      - **Shared Component Hierarchy (75–100% Similarity Rule)**:
+        - When components match 75%–100% across **two or three (2–3) router folders**, move them to route-level shared: `src/app/router/shared/<Domain>/` (e.g. `src/app/router/shared/Auth/AuthFooter.tsx`, `src/app/router/shared/Dialogs/DeleteConfirmDialog.tsx`).
+        - When components match 75%–100% across **more than three (> 3) router folders**, move them to global common components: `src/components/common/` (e.g. `src/components/common/PageHeader.tsx`, `src/components/common/TableSearchBar.tsx`, `src/components/common/TrueHookLogo.tsx`).
+  - Primitive UI components live in `src/components/ui/` (or imported from `@truehook/ui`). These must be generic, reusable, accessible, and free of business logic.
+  - Shared layout components live in `src/components/layout/` (e.g., Header, Sidebar, backgrounds).
+  - Shared domain types live in `src/types/index.ts`.
   - Keep components small, focused, and single-purpose (aim for under 150 lines). Extract sub-components and custom hooks when complexity grows.
   - Separate data fetching and business logic from presentational rendering.
 - Maintain the strict color scheme & theme modes:
@@ -226,6 +229,16 @@ Applies to all frontend applications (`apps/web`, `apps/dashboard`, `apps/admin`
     - `#D9541E` (Terracotta accent: primary and secondary actions, buttons, links, active navigation, focus rings, error badges, status highlights)
   - Never introduce extraneous colors or create multi-colored, noisy interfaces.
   - **MANDATORY**: Always use custom semantic color utility classes from `globals.css` `:root` (e.g. `bg-background`, `text-foreground`, `border-border`, `bg-canvas`, `text-muted-foreground`, `bg-primary`, `text-primary-foreground`, `bg-secondary`, `text-destructive`, `ring-ring`). NEVER use default Tailwind color scales (`gray-*`, `slate-*`, `zinc-*`, `neutral-*`, `stone-*`, `blue-*`, `red-*`, `emerald-*`, etc.) or arbitrary hardcoded hex classes.
+- **State Management & Form Handling Architecture (MANDATORY)**:
+  - **Server Data & API Calls**: Strictly use **TanStack Query** (`@tanstack/react-query`) for all remote asynchronous data fetching, caching, mutation, polling, optimistic updates, and cache invalidation. Never store API responses or remote server data in client state stores or React state.
+  - **Form Management & Input Validation**: Strictly use **TanStack Form** (`@tanstack/react-form`) combined with **Zod** (`zod`) for all form schemas, field validations, submission lifecycles, and error states. Avoid manual `useState` chains or ad-hoc validation for multi-field forms.
+  - **Table Filters, Search, and Tabs**: Strictly use **`react-router-dom`** URL search parameters (`useSearchParams`) for all pagination, search queries, filter states, and active tab indices. Views must remain bookmarkable, shareable, and refresh-safe.
+  - **Global Client UI State**: Strictly use **Zustand** (`zustand`) for cross-component ephemeral UI state (e.g. global modals, side drawers, command palettes, sound toggles, and sidebar open/collapse state). Reserve React Context exclusively for static root-level session/theme boundaries.
+- **Button & Component Interaction Rules (MANDATORY)**:
+  - **Button Hover Color Inversion**: All buttons must have their foreground text `color` and `background-color` switch on hover (`onHover`), swapping background and text colors, unless an explicit new style or class is provided to override it.
+  - **Button Hover Scale**: On hover, all buttons and interactive controls must scale **0.05 times larger** (`scale(1.05)` / `hover:scale-105`), with smooth transition timing (`transition-all duration-150` or `duration-200`) and active press scale feedback (`active:scale-[0.98]`).
+  - **Close / "X" Button Standard**: All close and "X" buttons across all apps must be used from `packages/ui` (`@truehook/ui/components/ui/x-button` / `XButton`). Never build custom or ad-hoc `<button><X /></button>` implementations.
+  - **Select Dropdown Standard**: All select and dropdown components across all apps must be used from `packages/ui` (`@truehook/ui/components/ui/select` or `native-select`). Never use raw unstyled `<select>` elements or ad-hoc select implementations.
 - Keep things minimal:
   - Prioritize clean typography, purposeful contrast, generous whitespace, and crisp borders.
   - Avoid unnecessary decorative clutter, heavy shadows, flashy gradients, or gratuitous animations.

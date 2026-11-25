@@ -5,6 +5,7 @@ Welcome to the TrueHook documentation repository.
 ## Documentation Index
 
 ### 1. Architecture & Design
+- [Go Backend API Architecture](file:///T:/Personal%20(Working)/TrueHook/docs/architecture/backend-api-architecture.md)
 - [Architecture Overview](file:///T:/Personal%20(Working)/TrueHook/docs/architecture/overview.md)
 - [System Design](file:///T:/Personal%20(Working)/TrueHook/docs/architecture/system-design.md)
 - [Event Lifecycle](file:///T:/Personal%20(Working)/TrueHook/docs/architecture/event-lifecycle.md)

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"log"
+	"time"
 
 	"github.com/ShivamIT23/TrueHook/backend/api/internal/config"
 	adminHandler "github.com/ShivamIT23/TrueHook/backend/api/internal/handlers/admin"
@@ -27,6 +28,7 @@ import (
 	"github.com/ShivamIT23/TrueHook/backend/packages/database"
 	"github.com/ShivamIT23/TrueHook/backend/packages/database/core"
 	customNats "github.com/ShivamIT23/TrueHook/backend/packages/nats"
+	"github.com/ShivamIT23/TrueHook/backend/packages/ratelimit"
 )
 
 func main() {
@@ -55,13 +57,23 @@ func main() {
 	}
 
 	// 4. Connect to NATS JetStream
+	var natsClient *customNats.Client
+	var publisher customNats.DeliveryPublisher
 	if cfg.NATS_URL != "" {
-		nc, err := customNats.ConnectNATS(cfg.NATS_URL)
+		var err error
+		natsClient, err = customNats.NewClient(cfg.NATS_URL)
 		if err != nil {
 			log.Printf("Warning: NATS connection failed: %v", err)
 		} else {
-			defer nc.Close()
-			log.Println("Connected to NATS")
+			defer natsClient.Close()
+			log.Println("Connected to NATS JetStream")
+
+			if _, err := natsClient.EnsureDeliveryStream(ctx); err != nil {
+				log.Printf("Warning: Failed to ensure delivery stream: %v", err)
+			} else {
+				log.Println("NATS delivery stream is ready")
+			}
+			publisher = natsClient
 		}
 	}
 
@@ -75,7 +87,7 @@ func main() {
 
 	applicationHandler := applicationHandler.NewHandler(newApplicationService)
 
-	newEndpointService := endpointService.NewService(dbQueries)
+	newEndpointService := endpointService.NewService(dbQueries, cfg.ENCRYPTION_KEY)
 
 	endpointHandler := endpointHandler.NewHandler(newEndpointService)
 
@@ -83,11 +95,11 @@ func main() {
 
 	eventTypeHandler := eventTypeHandler.NewHandler(newEventTypeService)
 
-	newEventHandler := eventService.NewService(dbQueries)
+	newEventHandler := eventService.NewService(dbQueries, publisher)
 
 	eventHandler := eventHandler.NewHandler(newEventHandler)
 
-	newDeliveryService := deliveryService.NewService(dbQueries)
+	newDeliveryService := deliveryService.NewService(dbQueries, publisher)
 
 	deliveryHandler := deliveryHandler.NewHandler(newDeliveryService)
 
@@ -95,7 +107,7 @@ func main() {
 
 	userHandler := userHandler.NewHandler(newUserService)
 
-	newAdminService := adminService.NewService(dbQueries, cfg.JWT_SECRET)
+	newAdminService := adminService.NewService(dbQueries, pool, cfg.JWT_SECRET)
 
 	adminHandler := adminHandler.NewHandler(newAdminService)
 
@@ -103,8 +115,11 @@ func main() {
 
 	apiHandler := apiHandler.NewHandler(newAPIService)
 
-	// 5.. Assemble HTTP Router
+	// 5. Assemble HTTP Router
 	router := server.NewRouter(server.RouterConfig{
+		Repo:               dbQueries,
+		DBPool:             pool,
+		NatsClient:         natsClient,
 		AdminHandler:       adminHandler,
 		APIHandler:         apiHandler,
 		AuthHandler:        authHandler,
@@ -116,8 +131,12 @@ func main() {
 		UserHandler:        userHandler,
 	})
 
-	// 6. Start HTTP Server with Graceful Shutdown
-	srv := server.New(cfg, router)
+	// 6. Initialize Global Token-Bucket Rate Limiter (50 req/sec, burst 100)
+	limiter := ratelimit.NewLimiter(50, 100, 5*time.Minute)
+	defer limiter.Close()
+
+	// 7. Start HTTP Server with Graceful Shutdown
+	srv := server.New(cfg, router, limiter)
 	if err := srv.Start(); err != nil {
 		log.Fatalf("Server stopped with error: %v", err)
 	}
