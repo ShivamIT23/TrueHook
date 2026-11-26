@@ -4,6 +4,10 @@
   "description": "Reliable webhook delivery infrastructure for developers. Made By Developers Of OpnixLabs.",
   "scripts": {
     "dev": "pnpm -r --parallel dev",
+    "build": "pnpm -r --filter=./apps/* build",
+    "build:web": "pnpm --filter @truehook/web build",
+    "build:dashboard": "pnpm --filter @truehook/dashboard build",
+    "build:admin": "pnpm --filter @truehook/admin build",
     "server": "cd backend/api && go run ./cmd/api",
     "server:watch": "air",
     "worker": "cd backend/worker && go run ./cmd/worker",
@@ -23,7 +27,7 @@
       "onFail": "download"
     }
   },
-  "packageManager": "pnpm@12.14.0",
+  "packageManager": "pnpm@12.16.1",
   "type": "module",
   "private": true,
   "workspaces": [

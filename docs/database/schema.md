@@ -93,3 +93,24 @@ Individual HTTP request attempts performed for a delivery task.
 - `error_message` (TEXT, Nullable)
 - `duration_ms` (INTEGER, Nullable)
 - `created_at` (TIMESTAMPTZ, Default: `NOW()`)
+
+### `processed_webhooks`
+Deduplication table for processed incoming webhook events.
+- `event_id` (VARCHAR(100), Primary Key)
+- `processed_at` (TIMESTAMPTZ, Default: `NOW()`)
+
+### `outbox`
+Transactional outbox table for reliable asynchronous event publication.
+- `id` (UUID, Primary Key, Default: `gen_random_uuid()`)
+- `aggregate_id` (UUID, Not Null)
+- `event_type` (VARCHAR(255), Not Null)
+- `payload` (JSONB, Not Null)
+- `published_at` (TIMESTAMPTZ, Nullable)
+- `created_at` (TIMESTAMPTZ, Default: `NOW()`)
+
+### `processed_messages`
+Idempotency table for consumer message processing deduplication.
+- `message_id` (UUID, Primary Key)
+- `consumer_name` (VARCHAR(100), Not Null)
+- `processed_at` (TIMESTAMPTZ, Default: `NOW()`)
+- Constraints: `UNIQUE (message_id, consumer_name)`
