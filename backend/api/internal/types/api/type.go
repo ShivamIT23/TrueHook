@@ -42,7 +42,6 @@ type APIListResponse struct {
 
 // CreateAPIRequest defines the payload for creating an API record.
 type CreateAPIRequest struct {
-	APIKey         string `json:"api_key,omitempty"`
 	APICreditsUsed *int64 `json:"api_credits_used,omitempty"`
 }
 

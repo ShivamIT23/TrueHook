@@ -437,25 +437,19 @@ When creating or modifying components, register them below:
 - **Path**:
   - Implementation: `packages/ui/src/components/ui/not-found.tsx`, `packages/ui/src/components/not-found.tsx`
   - Adapters: `apps/web/src/components/ui/not-found.tsx`, `apps/dashboard/src/components/ui/not-found.tsx`, `apps/admin/src/components/ui/not-found.tsx`
-  - Routes: `apps/web/src/app/not-found.tsx`, `apps/dashboard/src/app/not-found.tsx`, `apps/admin/src/app/not-found.tsx`
+  - Routes: `apps/web/src/app/not-found.tsx`
 - **Layer**: Atomic UI Primitive (`ui`) / Global 404 Route Shell
-- **Description**: High-craft, utilitarian 404 error display configured in light theme by default (with dark mode support). Features a large decorative 404 numeral watermark, compass brand mark, animated pulsing status pill, clear typography, optional monospace HTTP diagnostics block, and primary/secondary action buttons with browser history back fallback.
+- **Description**: Centered, theme-reactive 404 error display built with TrueHook semantic tokens (`bg-background`, `text-foreground`, `bg-card`, `border-border`, `bg-primary`, `text-primary`, `text-muted-foreground`). Features an `ERROR 404` pill badge, oversized `404` display in `text-primary`, a horizontal disconnected endpoint diagram (`TrueHook / Webhook Platform` -> dashed line with radiating `×` node -> `Endpoint / Your Receiving URL`), bold `"Looks like this endpoint went missing."` headline with accent underline, description, subtle corner arc/dot/perspective-grid accents, and `Back to home` / `Documentation` action buttons (`h-11`) with hover color inversion and `hover:scale-105`.
 - **Color Usage**:
-  - Light theme (default): Clean `#fafaf7` / `#ffffff` background with subtle `#141412`/10 border, deep obsidian `#141412` typography, and `#575752` body copy.
-  - Accent Coral: `#ea5c47` for status badge pill and HTTP 404 indicator.
-  - Accent Nautical Blue: `#124060` for primary CTA button and icon accent.
-  - Accent Brass: Warm muted brass accent.
+  - Surfaces & Text: Semantic `bg-background` (`#F3EEE3` light / `#010412` dark), `bg-card`, `text-foreground`, `text-muted-foreground`, `border-border`.
+  - Accent: `bg-primary` / `text-primary` (`#D9541E` terracotta) for oversized `404`, pill border, diagram icons/break node, headline divider, and primary CTA.
 - **Props Interface**:
-  - `theme?: "light" | "dark"` (Default: `"light"`)
-  - `badge?: string` (Default: `"404 • Resource Not Found"`)
-  - `title?: string` (Default: `"Page not found"`)
-  - `description?: string` (Default: `"The requested resource could not be found..."`)
   - `statusCode?: string` (Default: `"404"`)
-  - `primaryAction?: NotFoundAction` (`{ label, href, onClick, variant, icon }`)
-  - `secondaryAction?: NotFoundAction | null`
-  - `actions?: React.ReactNode`
-  - `details?: string` (Optional technical/diagnostic details displayed in monospace)
-  - `showDetails?: boolean`
+  - `badgeText?: string` (Default: `"ERROR 404"`)
+  - `title?: React.ReactNode` (Default: `"Looks like this endpoint went missing."`)
+  - `description?: string` (Default: `"We couldn't find the page you're looking for. It may have been moved, deleted, or never existed."`)
+  - `primaryAction?: NotFoundAction` (`{ label, href, onClick, variant, icon }`, defaults to `"Back to home"` -> `"/"`)
+  - `secondaryAction?: NotFoundAction | null` (Defaults to `"Documentation"` -> `"/docs"`; pass `null` to hide)
 
 ### `EventsManager`
 - **Path**: `apps/dashboard/src/app/router/routes/Events/components/EventsManager.tsx`
@@ -555,9 +549,45 @@ When creating or modifying components, register them below:
 ### `AdminHeader`
 - **Path**: `apps/admin/src/components/layout/AdminHeader.tsx`
 - **Layer**: Layout Adapter / Navigation
-- **Description**: Sticky operator header featuring TrueHook ADMIN branding badge, interactive Application Scope dropdown pill to toggle between Global Platform and individual tenant workspaces, primary navigation links (Fleet & Health, Dashboard, Applications, Endpoints, Events, Deliveries, Event Types), ThemeToggle, operator profile badge, and sign out control.
+- **Description**: Sticky operator header featuring optional mobile sidebar toggle button, optional `TrueHookLogo` (`badge="ADMIN"`), `ThemeToggle`, operator profile, and sign out control.
 - **Props Interface**:
   - `user: AdminUser | null`
+  - `onToggleMobileSidebar?: () => void`
+  - `showLogo?: boolean`
+
+### `Sidebar` (Admin Navigation Sidebar)
+- **Path**: `apps/admin/src/components/layout/Sidebar.tsx`
+- **Layer**: Layout Adapter / Navigation
+- **Description**: Always-dark collapsible navigation sidebar matching `apps/dashboard` (`#010412` surface, `CustomTabButton` items, desktop collapse/expand toggle with `small-logo-white.png`, mobile slide-out drawer with `XButton`, and `TrueHook Admin v1.0.0` footer tag). Navigation links cover Fleet & Health (`/overview`), Dashboard (`/dashboard`), Applications (`/applications`), Endpoints (`/endpoints`), Events (`/events`), Deliveries (`/deliveries`), and Event Types (`/event-types`).
+- **Props Interface**:
+  - `isMobileOpen: boolean`
+  - `setIsMobileOpen: (open: boolean) => void`
+  - `isDesktopCollapsed: boolean`
+  - `setIsDesktopCollapsed: (collapsed: boolean) => void`
+  - `navLinks?: NavLinkItem[]`
+
+### `ProtectedLayoutShell` (Admin Layout Shell)
+- **Path**: `apps/admin/src/components/layout/ProtectedLayoutShell.tsx`
+- **Layer**: Layout Adapter
+- **Description**: Full-height flex shell composing the collapsible `Sidebar`, sticky `AdminHeader`, and scrollable main content container (`max-w-7xl`) for all authenticated admin routes.
+- **Props Interface**:
+  - `children: React.ReactNode`
+  - `user: AdminUser | null`
+
+### `TableSearchBar` (Admin Common Search & Filter Toolbar)
+- **Path**: `apps/admin/src/components/common/TableSearchBar.tsx`
+- **Layer**: Tier 2C App-Level Common Component
+- **Description**: Standardized search and filter toolbar matching `apps/dashboard`, with `Search` icon input, `XButton` clear trigger, `extraFilters` slot, and `Showing X of Y` counter.
+
+### `TableAppUserFilters` (Admin Common Application & User Table Filters)
+- **Path**: `apps/admin/src/components/common/TableAppUserFilters.tsx`
+- **Layer**: Tier 2C App-Level Common Component
+- **Description**: Dual `NativeSelect` dropdown filter bar listing all applications and all tenant users from `AdminAppContext`, with a quick Clear trigger, embedded in every admin table.
+- **Props Interface**:
+  - `selectedAppId: string`
+  - `onAppChange: (appId: string) => void`
+  - `selectedUserId: string`
+  - `onUserChange: (userId: string) => void`
 
 ### `AdminDashboardManager`
 - **Path**: `apps/admin/src/app/router/routes/Dashboard/components/DashboardManager.tsx`
@@ -738,6 +768,36 @@ When creating or modifying components, register them below:
   - `dismissToast(id: string)`: Programmatic dismissal function.
   - `Toasts`: Portal container mount component.
   - `toastStyles`: Exported CSS string containing `.toast-container`, `.toast-pill`, and `.toast-detail` styles.
+
+### `DashboardCharts` (Customer Dashboard Activity & Status Charts)
+- **Path**: `apps/dashboard/src/app/router/routes/Dashboard/components/DashboardCharts.tsx`
+- **Layer**: Tier 2B Route Co-located Component (`Dashboard`)
+- **Description**: Interactive telemetry visualization panel for the customer dashboard. Features:
+  - **Webhook Ingestion & Delivery Volume (AreaChart)**: Multi-series gradient area chart plotting successful deliveries (terracotta `var(--primary)`), jittered exponential retries (`var(--warning)`), and permanent failures over selectable time ranges (`24h`, `7d`, `30d`).
+  - **HTTP Status Breakdown (Horizontal BarChart)**: Categorized response distribution (`2xx Success`, `Retrying`, `4xx Client Err`, `5xx Server Err`) with custom hover tooltips and reliability indicators (99.9% SLO target, active backoff).
+  - Graceful baseline telemetry preview when newly initialized with 0 deliveries.
+- **Props Interface**:
+  - `deliveries: DeliveryItem[]`
+  - `totalEvents: number`
+  - `totalDeliveries: number`
+
+### `DashboardTelemetryCharts` (Admin Console Telemetry & Fleet Charts)
+- **Path**: `apps/admin/src/app/router/routes/Dashboard/components/DashboardTelemetryCharts.tsx`
+- **Layer**: Tier 2B Route Co-located Component (`Dashboard`)
+- **Description**: Operator-grade telemetry and pipeline throughput panel for the TrueHook Admin Console. Features:
+  - **Fleet Webhook Deliveries & Queue Ingestion (AreaChart)**: Real-time time-series area chart tracking fleet-wide delivery successes, backoff retries, and dropped deliveries across all tenant endpoints with a 24h / 7d / 30d time window switch.
+  - **Delivery State Distribution (Horizontal BarChart)**: Status breakdown across all tenant events (`Delivered (2xx)`, `Retrying`, `Pending Queue`, `Failed / Dropped`) paired with system latency metrics and SSRF protection status indicators.
+- **Props Interface**:
+  - `stats?: SystemStats`
+  - `recentDeliveries?: AdminDelivery[]`
+  - `recentEvents?: AdminEvent[]`
+
+### `Chart` (`ChartContainer`, `ChartTooltip`, `ChartLegend`)
+- **Path**: `packages/ui/src/components/ui/chart.tsx`, adapters in `apps/dashboard/src/components/ui/chart.tsx` and `apps/admin/src/components/ui/chart.tsx`
+- **Layer**: Tier 1 UI Primitive
+- **Description**: Accessible, responsive charting wrapper built on top of Recharts 3.8. Automatically maps theme variables to CSS custom properties (`--color-<key>`), wraps charts in responsive containers, and provides unified, styled tooltips (`ChartTooltipContent`) matching TrueHook's color tokens and font standards.
+- **Exported Symbols**:
+  - `ChartContainer`, `ChartTooltip`, `ChartTooltipContent`, `ChartLegend`, `ChartLegendContent`, `ChartStyle`
 
 ---
 

@@ -1,0 +1,142 @@
+@import url('https://fonts.googleapis.com/css2?family=Geist:wght@100..900&family=Geist+Mono:wght@100..900&family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap');
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+@source "../../packages/ui/src";
+@source "../../../packages/ui/src";
+
+:root {
+  --font-geist-sans: "Geist", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-geist-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-inter: "Inter", "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --background: #F3EEE3;
+  --foreground: #010412;
+  --canvas: #F3EEE3;
+  --card: #F3EEE3;
+  --card-foreground: #010412;
+  --popover: #F3EEE3;
+  --popover-foreground: #010412;
+  --primary: #D9541E;
+  --primary-foreground: #F3EEE3;
+  --secondary: #D9541E;
+  --secondary2: #E8E2D5;
+  --secondary-foreground: #F3EEE3;
+  --muted: #F3EEE3;
+  --muted-foreground: #010412a6;
+  --muted-background: #F3EEE3a6;
+  --accent: #D9541E;
+  --accent-foreground: #F3EEE3;
+  --destructive: #D9541E;
+  --destructive-foreground: #F3EEE3;
+  --border: #01041226;
+  --input: #01041226;
+  --ring: #D9541E;
+  --error: #D9541E;
+  --warning: #C38B22;
+  --success: #2D6A4F;
+  --info: #124060;
+}
+
+.dark {
+  --background: #010412;
+  --foreground: #F3EEE3;
+  --canvas: #010412;
+  --card: #181818;
+  --card-foreground: #F3EEE3;
+  --popover: #181818;
+  --popover-foreground: #F3EEE3;
+  --primary: #D9541E;
+  --primary-foreground: #F3EEE3;
+  --secondary: #D9541E;
+  --secondary2: #1E1E1E;
+  --secondary-foreground: #F3EEE3;
+  --muted: #181818;
+  --muted-foreground: #F3EEE3a6;
+  --muted-background: #010412a6;
+  --accent: #D9541E;
+  --accent-foreground: #F3EEE3;
+  --destructive: #D9541E;
+  --destructive-foreground: #F3EEE3;
+  --border: #F3EEE326;
+  --input: #F3EEE326;
+  --ring: #D9541E;
+  --error: #E05E28;
+  --warning: #E5A93C;
+  --success: #4EBA6F;
+  --info: #4A90E2;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-canvas: var(--canvas);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary2: var(--secondary2);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+html,
+body {
+  font-family: var(--font-geist-sans);
+  background-color: var(--background);
+  color: var(--foreground);
+}
+
+/* ==========================================================================
+   View Transitions API - Ink Bleed / Fluid Theme Toggle
+   ========================================================================== */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(root) {
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  z-index: 999;
+  -webkit-mask-image: url('/ink.png');
+  mask-image: url('/ink.png');
+  -webkit-mask-size: 2500% 100%;
+  mask-size: 2500% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  animation: ink-reveal 0.85s steps(24) forwards;
+}
+
+@keyframes ink-reveal {
+  0% {
+    -webkit-mask-position: 0% 0%;
+    mask-position: 0% 0%;
+  }
+  100% {
+    -webkit-mask-position: 100% 0%;
+    mask-position: 100% 0%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-new(root) {
+    animation: none;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+}

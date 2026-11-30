@@ -1,7 +1,6 @@
 import { RefreshCw, XCircle } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { getAdminEventsAction } from "@/actions/admin";
-import { useAdminApp } from "@/app/providers/AdminAppContext";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { AdminEvent } from "@/lib/types";
@@ -11,14 +10,13 @@ import { EventsMetricCards } from "./EventsMetricCards";
 import { EventsTable } from "./EventsTable";
 
 export function EventsManager() {
-  const { selectedAppId, selectedApplication } = useAdminApp();
   const [events, setEvents] = useState<AdminEvent[]>([]);
   const [selectedEvent, setSelectedEvent] = useState<AdminEvent | null>(null);
   const [isPending, setIsPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     setIsPending(true);
     setError(null);
     try {
@@ -33,16 +31,11 @@ export function EventsManager() {
     } finally {
       setIsPending(false);
     }
-  };
-
-  useEffect(() => {
-    loadData();
   }, []);
 
-  // Filter events by selected application if set
-  const displayedEvents = selectedAppId
-    ? events.filter((e) => e.application_id === selectedAppId)
-    : events;
+  useEffect(() => {
+    void loadData();
+  }, [loadData]);
 
   return (
     <div className="space-y-6">
@@ -56,9 +49,7 @@ export function EventsManager() {
               variant="outline"
               className="border-primary/40 bg-primary/10 text-primary font-mono text-[11px]"
             >
-              {selectedApplication
-                ? `${displayedEvents.length} for ${selectedApplication.name}`
-                : `${events.length} GLOBAL`}
+              {events.length} GLOBAL
             </Badge>
           </div>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -90,10 +81,10 @@ export function EventsManager() {
         </div>
       )}
 
-      <EventsMetricCards events={displayedEvents} />
+      <EventsMetricCards events={events} />
 
       <EventsTable
-        events={displayedEvents}
+        events={events}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
         onInspectEvent={(ev) => setSelectedEvent(ev)}

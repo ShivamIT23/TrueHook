@@ -8,11 +8,13 @@ import { DASHBOARD_CONSTANTS } from "../constant";
 interface DashboardMetricsProps {
   activeEndpoints: number;
   totalEvents: number;
+  deliverySuccessRate?: string;
 }
 
 export function DashboardMetrics({
   activeEndpoints,
   totalEvents,
+  deliverySuccessRate,
 }: DashboardMetricsProps) {
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -59,7 +61,7 @@ export function DashboardMetrics({
         </CardHeader>
         <CardContent className="mt-3 p-0">
           <div className="text-2xl font-bold text-foreground">
-            {DASHBOARD_CONSTANTS.defaultDeliverySuccessRate}
+            {deliverySuccessRate || DASHBOARD_CONSTANTS.defaultDeliverySuccessRate}
           </div>
           <SubPara size="xs" className="mt-1">
             At-least-once reliability

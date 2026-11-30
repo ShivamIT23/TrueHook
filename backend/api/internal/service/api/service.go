@@ -56,24 +56,16 @@ func toAPIResponse(record core.Api) *apiTypes.APIResponse {
 	}
 }
 
-// CreateAPI creates a new API record for the authenticated user.
+// CreateAPI creates a new API record for the authenticated user with a server-generated key.
 func (s *service) CreateAPI(ctx context.Context, req apiTypes.CreateAPIRequest) (*apiTypes.APIResponse, error) {
 	authUserID, ok := TureHookMiddleware.GetUserID(ctx)
 	if !ok {
 		return nil, apiTypes.ErrNotAuthorized
 	}
 
-	apiKey := strings.TrimSpace(req.APIKey)
-	if apiKey != "" {
-		if err := validateAPIKey(apiKey); err != nil {
-			return nil, err
-		}
-	} else {
-		generated, err := generateAPIKey()
-		if err != nil {
-			return nil, err
-		}
-		apiKey = generated
+	apiKey, err := generateAPIKey()
+	if err != nil {
+		return nil, err
 	}
 
 	var creditsUsed int64

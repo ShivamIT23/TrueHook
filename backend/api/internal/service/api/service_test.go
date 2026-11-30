@@ -147,14 +147,6 @@ func TestCreateAPI(t *testing.T) {
 		}
 	})
 
-	t.Run("invalid custom key", func(t *testing.T) {
-		svc := NewService(core.New(&mockDBTX{}))
-		_, err := svc.CreateAPI(authContext(userID), apiTypes.CreateAPIRequest{APIKey: "short"})
-		if !errors.Is(err, apiTypes.ErrInvalidAPIKey) {
-			t.Fatalf("expected ErrInvalidAPIKey, got %v", err)
-		}
-	})
-
 	t.Run("negative credits", func(t *testing.T) {
 		svc := NewService(core.New(&mockDBTX{}))
 		neg := int64(-5)
@@ -209,7 +201,7 @@ func TestCreateAPI(t *testing.T) {
 			},
 		}
 		svc := NewService(core.New(db))
-		_, err := svc.CreateAPI(authContext(userID), apiTypes.CreateAPIRequest{APIKey: "th_custom_key_12345"})
+		_, err := svc.CreateAPI(authContext(userID), apiTypes.CreateAPIRequest{})
 		if !errors.Is(err, apiTypes.ErrAPIAlreadyExists) {
 			t.Fatalf("expected ErrAPIAlreadyExists, got %v", err)
 		}

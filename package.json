@@ -7,6 +7,7 @@
     "build": "pnpm -r --filter=./apps/* build",
     "build:web": "pnpm --filter @truehook/web build",
     "build:dashboard": "pnpm --filter @truehook/dashboard build",
+    "build:docs": "pnpm --filter @truehook/docs build",
     "build:admin": "pnpm --filter @truehook/admin build",
     "server": "cd backend/api && go run ./cmd/api",
     "server:watch": "air",

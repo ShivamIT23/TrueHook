@@ -1,3 +1,21 @@
 {
-  "buildPath": "code"
+  "buildPath": "code",
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "geist",
+        "createdAt": "2026-11-28T17:38:06.273Z",
+        "reason": "pre-existing TrueHook font token in apps/admin/src/index.css matching apps/dashboard/src/index.css"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "geist",
+        "createdAt": "2026-11-28T17:38:06.299Z",
+        "reason": "pre-existing TrueHook font token in apps/admin/src/index.css matching apps/dashboard/src/index.css"
+      }
+    ]
+  }
 }

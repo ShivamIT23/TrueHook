@@ -1,7 +1,6 @@
 import { RefreshCw, XCircle } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { getAdminDeliveriesAction } from "@/actions/admin";
-import { useAdminApp } from "@/app/providers/AdminAppContext";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { AdminDelivery } from "@/lib/types";
@@ -11,15 +10,15 @@ import { DeliveryDetailModal } from "./DeliveryDetailModal";
 import { DeliveryMetricCards } from "./DeliveryMetricCards";
 
 export function DeliveriesManager() {
-  const { selectedAppId, selectedApplication } = useAdminApp();
   const [deliveries, setDeliveries] = useState<AdminDelivery[]>([]);
-  const [selectedDelivery, setSelectedDelivery] = useState<AdminDelivery | null>(null);
+  const [selectedDelivery, setSelectedDelivery] =
+    useState<AdminDelivery | null>(null);
   const [statusFilter, setStatusFilter] = useState("");
   const [isPending, setIsPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     setIsPending(true);
     setError(null);
     try {
@@ -30,20 +29,17 @@ export function DeliveriesManager() {
         setDeliveries(res.deliveries);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load deliveries");
+      setError(
+        err instanceof Error ? err.message : "Failed to load deliveries",
+      );
     } finally {
       setIsPending(false);
     }
-  };
-
-  useEffect(() => {
-    loadData();
   }, [statusFilter]);
 
-  // Filter deliveries by selected application if set
-  const displayedDeliveries = selectedAppId
-    ? deliveries.filter((d) => d.application_id === selectedAppId)
-    : deliveries;
+  useEffect(() => {
+    void loadData();
+  }, [loadData]);
 
   return (
     <div className="space-y-6">
@@ -57,9 +53,7 @@ export function DeliveriesManager() {
               variant="outline"
               className="border-primary/40 bg-primary/10 text-primary font-mono text-[11px]"
             >
-              {selectedApplication
-                ? `${displayedDeliveries.length} for ${selectedApplication.name}`
-                : `${deliveries.length} GLOBAL`}
+              {deliveries.length} GLOBAL
             </Badge>
           </div>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -91,10 +85,10 @@ export function DeliveriesManager() {
         </div>
       )}
 
-      <DeliveryMetricCards deliveries={displayedDeliveries} />
+      <DeliveryMetricCards deliveries={deliveries} />
 
       <DeliveriesTable
-        deliveries={displayedDeliveries}
+        deliveries={deliveries}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
         statusFilter={statusFilter}

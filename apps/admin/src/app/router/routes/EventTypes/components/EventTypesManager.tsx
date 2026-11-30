@@ -1,7 +1,6 @@
 import { RefreshCw, XCircle } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { getAdminEventTypesAction } from "@/actions/admin";
-import { useAdminApp } from "@/app/providers/AdminAppContext";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { AdminEventType } from "@/lib/types";
@@ -9,13 +8,12 @@ import { EVENT_TYPES_CONSTANTS } from "../constant";
 import { EventTypesTable } from "./EventTypesTable";
 
 export function EventTypesManager() {
-  const { selectedAppId, selectedApplication } = useAdminApp();
   const [eventTypes, setEventTypes] = useState<AdminEventType[]>([]);
   const [isPending, setIsPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     setIsPending(true);
     setError(null);
     try {
@@ -26,19 +24,17 @@ export function EventTypesManager() {
         setEventTypes(res.eventTypes);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load event types");
+      setError(
+        err instanceof Error ? err.message : "Failed to load event types",
+      );
     } finally {
       setIsPending(false);
     }
-  };
-
-  useEffect(() => {
-    loadData();
   }, []);
 
-  const displayedEventTypes = selectedAppId
-    ? eventTypes.filter((et) => et.application_id === selectedAppId)
-    : eventTypes;
+  useEffect(() => {
+    void loadData();
+  }, [loadData]);
 
   return (
     <div className="space-y-6">
@@ -52,9 +48,7 @@ export function EventTypesManager() {
               variant="outline"
               className="border-primary/40 bg-primary/10 text-primary font-mono text-[11px]"
             >
-              {selectedApplication
-                ? `${displayedEventTypes.length} for ${selectedApplication.name}`
-                : `${eventTypes.length} GLOBAL`}
+              {eventTypes.length} GLOBAL
             </Badge>
           </div>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -87,7 +81,7 @@ export function EventTypesManager() {
       )}
 
       <EventTypesTable
-        eventTypes={displayedEventTypes}
+        eventTypes={eventTypes}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
       />

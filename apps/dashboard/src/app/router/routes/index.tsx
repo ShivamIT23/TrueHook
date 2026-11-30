@@ -9,3 +9,4 @@ export { EventTypesRoute } from "./EventTypes";
 export { SettingsRoute } from "./Settings";
 export { MyAccountRoute } from "./MyAccount";
 export { HelpRoute } from "./Help";
+export { DeveloperAPIRoute } from "./DeveloperAPI";

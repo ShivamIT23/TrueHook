@@ -34,7 +34,7 @@ This document tracks all Next.js App Router route shells across TrueHook fronten
 | `/` | `apps/dashboard/src/app/router/routes/SelectApplication/` | Authenticated Customers | `constant.ts` (`formatCreatedDate`, `MONTH_NAMES`), `ApplicationSelector` (orchestrator), `ApplicationSelectDropdown`, `ApplicationDetailsCard`, `CreateApplicationModal`, `EditApplicationModal`, `DeleteApplicationDialog`, `DashboardHeader`, `BottomWaves` |
 | `/signin` | `apps/dashboard/src/app/router/routes/SignIn/` | Unauthenticated Customers | `constant.ts` (`SIGN_IN_CONSTANTS`), `SignInForm`, `AuthFooter`, `TrueHookLogo`, `BackgroundSVG` |
 | `/signup` | `apps/dashboard/src/app/router/routes/SignUp/` | Unauthenticated Customers | `constant.ts` (`SIGN_UP_CONSTANTS`), `SignUpForm`, `AuthFooter`, `TrueHookLogo`, `BackgroundSVG` |
-| `/dashboard` | `apps/dashboard/src/app/router/routes/Dashboard/` | Authenticated Customers | `constant.ts` (`DASHBOARD_CONSTANTS`, `METRIC_ICONS`), `DashboardOverview` (orchestrator), `DashboardWelcome`, `DashboardMetrics`, `DashboardQuickStart` wrapped in `ProtectedLayoutShell` |
+| `/dashboard` | `apps/dashboard/src/app/router/routes/Dashboard/` | Authenticated Customers | `constant.ts` (`DASHBOARD_CONSTANTS`, `METRIC_ICONS`), `DashboardOverview` (orchestrator), `DashboardWelcome`, `DashboardMetrics`, `DashboardCharts` (volume timeline AreaChart & HTTP status BarChart with 24h/7d/30d filters), `DashboardQuickStart` wrapped in `ProtectedLayoutShell` |
 | `/endpoints` | `apps/dashboard/src/app/router/routes/Endpoints/` | Authenticated Customers | `constant.ts` (`ENDPOINT_COLUMNS`, `formatEndpointDate`, `maskSigningSecret`), `EndpointsManager` (orchestrator), `EndpointMetricCards`, `EndpointsTable`, `EndpointsEmptyState`, `CreateEndpointModal`, `EditEndpointModal`, `DeleteEndpointDialog`, `EventTypeMultiSelect` |
 | `/events` | `apps/dashboard/src/app/router/routes/Events/` | Authenticated Customers | `constant.ts` (`EVENT_TABLE_COLUMNS`, `formatEventDate`, `getEventRelativeTime`), `EventsManager` (orchestrator), `EventMetricCards`, `EventsTable`, `EventsEmptyState`, `EventDetailModal`, `PublishEventModal` |
 | `/deliveries` | `apps/dashboard/src/app/router/routes/Deliveries/` | Authenticated Customers | `constant.ts` (`DELIVERY_COLUMNS`, `formatDeliveryDate`, `getDeliveryRelativeTime`), `DeliveriesManager` (orchestrator), `DeliveryMetricCards`, `DeliveriesTable`, `DeliveriesEmptyState`, `DeliveryDetailModal` |
@@ -42,6 +42,7 @@ This document tracks all Next.js App Router route shells across TrueHook fronten
 | `/settings` | `apps/dashboard/src/app/router/routes/Settings/` | Authenticated Customers | `constant.ts` (`DEFAULT_SETTINGS`, `SECURITY_FEATURES`), `SettingsManager` (orchestrator), `WorkspaceSettingsCard`, `DeliveryPolicyCard`, `AlertRulesCard` |
 | `/my-account` | `apps/dashboard/src/app/router/routes/MyAccount/` | Authenticated Customers | `constant.ts` (`SECURITY_REQUIREMENTS`, `formatAccountDate`), `MyAccountManager` (orchestrator), `AccountOverviewCard`, `AccountProfileForm`, `AccountSecurityCard` |
 | `/help` | `apps/dashboard/src/app/router/routes/Help/` | Authenticated Customers | `constant.ts` (`FAQ_ITEMS`, `RESOURCE_CARDS`, `TICKET_CATEGORIES`), `HelpSupportManager` (orchestrator), `HelpResourceCards`, `HelpFaqSection`, `HelpContactForm` |
+| `/developer-api` | `apps/dashboard/src/app/router/routes/DeveloperAPI/` | Authenticated Customers | `useApiKeys` (TanStack Query hooks), `DeveloperAPIManager` (orchestrator for server-generated API key creation, reveal/copy/regenerate/revoke, quickstart snippets), `DeleteConfirmDialog` |
 
 ---
 
@@ -50,17 +51,27 @@ This document tracks all Next.js App Router route shells across TrueHook fronten
 > [!NOTE]
 > All operator admin console routes follow TrueHook's modular SPA architecture:
 > - Every route in `src/app/router/routes/<RouteName>/` contains its own dedicated `constant.ts`.
-> - The top navigation features an interactive Application Scope Switcher to toggle between "All Applications (Global Fleet)" and inspecting individual customer workspaces.
+> - Every view displays global fleet data across all users and applications, with per-table `TableAppUserFilters` dropdowns for filtering by application and user.
 > - High-level manager orchestrators compose small, focused sub-components co-located in `src/app/router/routes/<RouteName>/components/`.
 
 | Route Path | File Path | Audience | Constants & Components Composed |
 | :--- | :--- | :--- | :--- |
 | `/signin` | `apps/admin/src/app/router/routes/SignIn/` | Internal Operators | `constant.ts` (`SIGN_IN_CONSTANTS`), `AdminSignInForm`, `SocialButtons`, `TrueHookLogo`, `BackgroundSVG`, `ThemeToggle` |
-| `/overview` | `apps/admin/src/app/router/routes/Overview/` | Internal Operators | `constant.ts` (`OVERVIEW_CONSTANTS`, `formatTenantDate`), `OverviewManager` (orchestrator), `OverviewTelemetryCards`, `OverviewTenantsTable` wrapped in `AdminHeader` |
-| `/dashboard` | `apps/admin/src/app/router/routes/Dashboard/` | Internal Operators | `constant.ts` (`DASHBOARD_CONSTANTS`, `formatDashboardDate`), `DashboardManager` (orchestrator), `DashboardTelemetryCards`, `DashboardRecentDeliveries`, `DashboardRecentEvents` wrapped in `AdminHeader` |
-| `/applications` | `apps/admin/src/app/router/routes/Applications/` | Internal Operators | `constant.ts` (`APPLICATIONS_CONSTANTS`, `formatApplicationDate`), `ApplicationsManager` (orchestrator), `ApplicationsMetricCards`, `ApplicationsTable` wrapped in `AdminHeader` |
-| `/endpoints` | `apps/admin/src/app/router/routes/Endpoints/` | Internal Operators | `constant.ts` (`ENDPOINTS_CONSTANTS`, `formatEndpointDate`), `EndpointsManager` (orchestrator), `EndpointsMetricCards`, `EndpointsTable` wrapped in `AdminHeader` |
-| `/events` | `apps/admin/src/app/router/routes/Events/` | Internal Operators | `constant.ts` (`EVENTS_CONSTANTS`, `formatEventDate`), `EventsManager` (orchestrator), `EventsMetricCards`, `EventsTable`, `EventDetailModal` wrapped in `AdminHeader` |
-| `/deliveries` | `apps/admin/src/app/router/routes/Deliveries/` | Internal Operators | `constant.ts` (`DELIVERIES_CONSTANTS`, `formatDeliveryDate`), `DeliveriesManager` (orchestrator), `DeliveryMetricCards`, `DeliveriesTable`, `DeliveryDetailModal` wrapped in `AdminHeader` |
-| `/event-types` | `apps/admin/src/app/router/routes/EventTypes/` | Internal Operators | `constant.ts` (`EVENT_TYPES_CONSTANTS`, `formatEventTypeDate`), `EventTypesManager` (orchestrator), `EventTypesTable` wrapped in `AdminHeader` |
+| `/overview` | `apps/admin/src/app/router/routes/Overview/` | Internal Operators | `constant.ts` (`OVERVIEW_CONSTANTS`, `formatTenantDate`), `OverviewManager` (orchestrator), `OverviewTelemetryCards`, `OverviewTenantsTable` wrapped in `ProtectedLayoutShell` |
+| `/dashboard` | `apps/admin/src/app/router/routes/Dashboard/` | Internal Operators | `constant.ts` (`DASHBOARD_CONSTANTS`, `formatDashboardDate`), `DashboardManager` (orchestrator), `DashboardTelemetryCards`, `DashboardTelemetryCharts` (fleet throughput AreaChart & delivery state BarChart with 24h/7d/30d filters), `DashboardRecentDeliveries`, `DashboardRecentEvents` wrapped in `ProtectedLayoutShell` |
+| `/applications` | `apps/admin/src/app/router/routes/Applications/` | Internal Operators | `constant.ts` (`APPLICATIONS_CONSTANTS`, `formatApplicationDate`), `ApplicationsManager` (orchestrator), `ApplicationsMetricCards`, `ApplicationsTable` wrapped in `ProtectedLayoutShell` |
+| `/endpoints` | `apps/admin/src/app/router/routes/Endpoints/` | Internal Operators | `constant.ts` (`ENDPOINTS_CONSTANTS`, `formatEndpointDate`), `EndpointsManager` (orchestrator), `EndpointsMetricCards`, `EndpointsTable` wrapped in `ProtectedLayoutShell` |
+| `/events` | `apps/admin/src/app/router/routes/Events/` | Internal Operators | `constant.ts` (`EVENTS_CONSTANTS`, `formatEventDate`), `EventsManager` (orchestrator), `EventsMetricCards`, `EventsTable`, `EventDetailModal` wrapped in `ProtectedLayoutShell` |
+| `/deliveries` | `apps/admin/src/app/router/routes/Deliveries/` | Internal Operators | `constant.ts` (`DELIVERIES_CONSTANTS`, `formatDeliveryDate`), `DeliveriesManager` (orchestrator), `DeliveryMetricCards`, `DeliveriesTable`, `DeliveryDetailModal` wrapped in `ProtectedLayoutShell` |
+| `/event-types` | `apps/admin/src/app/router/routes/EventTypes/` | Internal Operators | `constant.ts` (`EVENT_TYPES_CONSTANTS`, `formatEventTypeDate`), `EventTypesManager` (orchestrator), `EventTypesTable` wrapped in `ProtectedLayoutShell` |
 | `[404]` | `apps/admin/src/components/ui/not-found.tsx` | Any unmatched route | `NotFound` (from `@/components/ui/not-found`) |
+
+---
+
+## 4. Developer Documentation (`apps/docs` - React 19 SPA)
+
+| Route Path | File Path | Audience | Components Composed |
+| :--- | :--- | :--- | :--- |
+| `/` | `apps/docs/src/app/router/routes/Guide/` | Public / Developers | `DocsShell` (with `ThemeToggle`), `GuideRoute`, `CodeBlock` — Overview & Quickstart |
+| `/guides/:slug` | `apps/docs/src/app/router/routes/Guide/` | Public / Developers | `DocsShell` (with `ThemeToggle`), `GuideRoute`, `CodeBlock` — Covers API key authentication, applications, endpoints, events, signature verification, retry policies, delivery attempts/logs, idempotency, rate limits, and error codes |
+| `/reference` | `apps/docs/src/app/router/routes/Reference/` | Public / Developers | `DocsShell` (with `ThemeToggle`), `ReferenceRoute` — Interactive Scalar OpenAPI 3.1 API Reference (`@scalar/api-reference-react`) backed by Huma-generated `openapi.json` |
