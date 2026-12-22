@@ -1,7 +1,6 @@
 import { RefreshCw, XCircle } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { getAdminEndpointsAction } from "@/actions/admin";
-import { useAdminApp } from "@/app/providers/AdminAppContext";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { AdminEndpoint } from "@/lib/types";
@@ -10,13 +9,12 @@ import { EndpointsMetricCards } from "./EndpointsMetricCards";
 import { EndpointsTable } from "./EndpointsTable";
 
 export function EndpointsManager() {
-  const { selectedAppId, selectedApplication } = useAdminApp();
   const [endpoints, setEndpoints] = useState<AdminEndpoint[]>([]);
   const [isPending, setIsPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     setIsPending(true);
     setError(null);
     try {
@@ -31,16 +29,11 @@ export function EndpointsManager() {
     } finally {
       setIsPending(false);
     }
-  };
-
-  useEffect(() => {
-    loadData();
   }, []);
 
-  // Filter by selected application if set
-  const displayedEndpoints = selectedAppId
-    ? endpoints.filter((e) => e.application_id === selectedAppId)
-    : endpoints;
+  useEffect(() => {
+    void loadData();
+  }, [loadData]);
 
   return (
     <div className="space-y-6">
@@ -54,9 +47,7 @@ export function EndpointsManager() {
               variant="outline"
               className="border-primary/40 bg-primary/10 text-primary font-mono text-[11px]"
             >
-              {selectedApplication
-                ? `${displayedEndpoints.length} for ${selectedApplication.name}`
-                : `${endpoints.length} GLOBAL`}
+              {endpoints.length} GLOBAL
             </Badge>
           </div>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -88,10 +79,10 @@ export function EndpointsManager() {
         </div>
       )}
 
-      <EndpointsMetricCards endpoints={displayedEndpoints} />
+      <EndpointsMetricCards endpoints={endpoints} />
 
       <EndpointsTable
-        endpoints={displayedEndpoints}
+        endpoints={endpoints}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
       />

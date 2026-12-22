@@ -1,37 +1,35 @@
-import React, { createContext, useContext, useEffect, useState } from "react";
-import { getAdminApplicationsAction } from "@/actions/admin";
-import type { AdminApplication } from "@/lib/types";
+import type React from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+} from "react";
+import {
+  getAdminApplicationsAction,
+  getAdminUsersAction,
+} from "@/actions/admin";
+import type { AdminApplication, TenantUser } from "@/lib/types";
 
 interface AdminAppContextType {
   applications: AdminApplication[];
-  selectedAppId: string | null;
-  setSelectedAppId: (id: string | null) => void;
-  selectedApplication: AdminApplication | null;
+  users: TenantUser[];
   isLoading: boolean;
   refreshApplications: () => Promise<void>;
+  refreshUsers: () => Promise<void>;
 }
 
-const AdminAppContext = createContext<AdminAppContextType | undefined>(undefined);
-
-const LOCAL_STORAGE_KEY = "truehook_admin_selected_app";
+const AdminAppContext = createContext<AdminAppContextType | undefined>(
+  undefined,
+);
 
 export function AdminAppProvider({ children }: { children: React.ReactNode }) {
   const [applications, setApplications] = useState<AdminApplication[]>([]);
-  const [selectedAppId, setSelectedAppIdState] = useState<string | null>(() => {
-    return localStorage.getItem(LOCAL_STORAGE_KEY) || null;
-  });
+  const [users, setUsers] = useState<TenantUser[]>([]);
   const [isLoading, setIsLoading] = useState(false);
 
-  const setSelectedAppId = (id: string | null) => {
-    setSelectedAppIdState(id);
-    if (id) {
-      localStorage.setItem(LOCAL_STORAGE_KEY, id);
-    } else {
-      localStorage.removeItem(LOCAL_STORAGE_KEY);
-    }
-  };
-
-  const refreshApplications = async () => {
+  const refreshApplications = useCallback(async () => {
     setIsLoading(true);
     try {
       const res = await getAdminApplicationsAction();
@@ -43,24 +41,32 @@ export function AdminAppProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setIsLoading(false);
     }
-  };
-
-  useEffect(() => {
-    refreshApplications();
   }, []);
 
-  const selectedApplication =
-    applications.find((app) => app.id === selectedAppId) || null;
+  const refreshUsers = useCallback(async () => {
+    try {
+      const res = await getAdminUsersAction();
+      if (res.users) {
+        setUsers(res.users);
+      }
+    } catch (_err) {
+      // Ignore
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshApplications();
+    void refreshUsers();
+  }, [refreshApplications, refreshUsers]);
 
   return (
     <AdminAppContext.Provider
       value={{
         applications,
-        selectedAppId,
-        setSelectedAppId,
-        selectedApplication,
+        users,
         isLoading,
         refreshApplications,
+        refreshUsers,
       }}
     >
       {children}

@@ -1,8 +1,8 @@
-import { Check, Copy, Search, Tag } from "lucide-react";
+import { Check, Copy, Tag } from "lucide-react";
 import { useState } from "react";
-import { Badge } from "@/components/ui/badge";
-import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { useAdminApp } from "@/app/providers/AdminAppContext";
+import { TableAppUserFilters } from "@/components/common/TableAppUserFilters";
+import { TableSearchBar } from "@/components/common/TableSearchBar";
 import {
   Table,
   TableBody,
@@ -25,7 +25,10 @@ export function EventTypesTable({
   searchQuery,
   onSearchChange,
 }: EventTypesTableProps) {
+  const { applications, users } = useAdminApp();
   const [copiedName, setCopiedName] = useState<string | null>(null);
+  const [selectedAppId, setSelectedAppId] = useState("");
+  const [selectedUserId, setSelectedUserId] = useState("");
 
   const copyToClipboard = (text: string) => {
     navigator.clipboard.writeText(text);
@@ -33,62 +36,64 @@ export function EventTypesTable({
     setTimeout(() => setCopiedName(null), 2000);
   };
 
+  const selectedUser = selectedUserId
+    ? users.find((u) => u.id === selectedUserId)
+    : undefined;
+
   const filtered = eventTypes.filter((et) => {
     const q = searchQuery.toLowerCase().trim();
-    if (!q) return true;
-    return (
+    const matchesSearch =
+      !q ||
       et.name.toLowerCase().includes(q) ||
       et.description.toLowerCase().includes(q) ||
-      et.application_name.toLowerCase().includes(q)
-    );
+      et.application_name.toLowerCase().includes(q);
+    const matchesApp = !selectedAppId || et.application_id === selectedAppId;
+    const ownerApp = selectedUserId
+      ? applications.find((a) => a.id === et.application_id)
+      : undefined;
+    const matchesUser =
+      !selectedUserId ||
+      (ownerApp
+        ? ownerApp.user_id === selectedUserId ||
+          (selectedUser ? ownerApp.user_email === selectedUser.email : false)
+        : false);
+
+    return matchesSearch && matchesApp && matchesUser;
   });
 
   return (
-    <Card className="rounded-xl border-border bg-canvas shadow-sm">
-      <div className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between border-b border-border">
-        <div>
-          <div className="flex items-center gap-2">
-            <h2 className="text-base font-semibold tracking-tight text-foreground">
-              Registered Event Types
-            </h2>
-            <Badge
-              variant="outline"
-              className="border-primary/30 bg-primary/10 text-primary font-mono text-[11px]"
-            >
-              {filtered.length} of {eventTypes.length}
-            </Badge>
-          </div>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            System-wide registry of all registered topic event names.
-          </p>
-        </div>
-
-        <div className="relative w-full sm:w-80">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            type="search"
-            value={searchQuery}
-            onChange={(e) => onSearchChange(e.target.value)}
-            placeholder={EVENT_TYPES_CONSTANTS.SEARCH_PLACEHOLDER}
-            className="h-9 w-full bg-background pl-9 pr-4 text-xs placeholder:text-muted-foreground border-border focus:border-primary"
+    <div className="border border-border bg-canvas shadow-xs">
+      <TableSearchBar
+        placeholder={EVENT_TYPES_CONSTANTS.SEARCH_PLACEHOLDER}
+        value={searchQuery}
+        onChange={onSearchChange}
+        filteredCount={filtered.length}
+        totalCount={eventTypes.length}
+        countLabel="registered"
+        extraFilters={
+          <TableAppUserFilters
+            selectedAppId={selectedAppId}
+            onAppChange={setSelectedAppId}
+            selectedUserId={selectedUserId}
+            onUserChange={setSelectedUserId}
           />
-        </div>
-      </div>
+        }
+      />
 
       <div className="overflow-x-auto">
-        <Table>
-          <TableHeader className="bg-secondary2/40">
+        <Table className="text-xs">
+          <TableHeader className="bg-secondary2/40 text-muted-foreground">
             <TableRow className="border-b border-border hover:bg-transparent">
-              <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground">
-                Event Type
+              <TableHead className="py-3 px-4 font-semibold text-muted-foreground">
+                Identifier
               </TableHead>
-              <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground">
+              <TableHead className="py-3 px-4 font-semibold text-muted-foreground">
                 Application
               </TableHead>
-              <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground">
+              <TableHead className="py-3 px-4 font-semibold text-muted-foreground">
                 Description
               </TableHead>
-              <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground text-right">
+              <TableHead className="hidden py-3 px-4 text-right font-semibold text-muted-foreground sm:table-cell">
                 Created
               </TableHead>
             </TableRow>
@@ -112,36 +117,42 @@ export function EventTypesTable({
               filtered.map((et) => (
                 <TableRow
                   key={et.id}
-                  className="transition-colors hover:bg-secondary2/30"
+                  className="hover:bg-secondary2/30 transition-colors group"
                 >
-                  <TableCell className="py-3 px-4">
-                    <button
-                      type="button"
-                      onClick={() => copyToClipboard(et.name)}
-                      className="group flex items-center gap-1.5 font-mono text-xs text-foreground transition-all duration-150 hover:text-primary hover:scale-105 active:scale-[0.98] cursor-pointer"
-                    >
-                      <span className="rounded bg-secondary2 px-2 py-0.5 font-medium">
-                        {et.name}
-                      </span>
-                      {copiedName === et.name ? (
-                        <Check className="h-3 w-3 text-primary shrink-0" />
-                      ) : (
-                        <Copy className="h-3 w-3 opacity-0 transition-opacity group-hover:opacity-100 shrink-0" />
-                      )}
-                    </button>
+                  <TableCell className="py-3 px-4 font-mono font-medium text-foreground">
+                    <div className="flex items-center gap-2">
+                      <Tag className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                      <span className="font-semibold">{et.name}</span>
+                      <button
+                        type="button"
+                        onClick={() => copyToClipboard(et.name)}
+                        className="text-muted-foreground hover:text-foreground opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer shrink-0"
+                        title="Copy identifier"
+                      >
+                        {copiedName === et.name ? (
+                          <Check className="h-3.5 w-3.5 text-primary" />
+                        ) : (
+                          <Copy className="h-3.5 w-3.5" />
+                        )}
+                      </button>
+                    </div>
                   </TableCell>
 
                   <TableCell className="py-3 px-4">
-                    <span className="text-xs font-medium text-foreground">
+                    <span className="font-medium text-foreground">
                       {et.application_name}
                     </span>
                   </TableCell>
 
-                  <TableCell className="py-3 px-4 text-xs text-muted-foreground">
-                    {et.description || "—"}
+                  <TableCell className="py-3 px-4 text-muted-foreground max-w-sm truncate">
+                    {et.description || (
+                      <span className="italic text-muted-foreground/60">
+                        No description provided
+                      </span>
+                    )}
                   </TableCell>
 
-                  <TableCell className="py-3 px-4 text-right font-mono text-xs text-muted-foreground">
+                  <TableCell className="hidden py-3 px-4 text-right text-muted-foreground sm:table-cell whitespace-nowrap">
                     {formatEventTypeDate(et.created_at)}
                   </TableCell>
                 </TableRow>
@@ -150,6 +161,6 @@ export function EventTypesTable({
           </TableBody>
         </Table>
       </div>
-    </Card>
+    </div>
   );
 }

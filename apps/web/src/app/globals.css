@@ -1,6 +1,6 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
-@source "../../../packages/ui/src";
+@source "../../../../packages/ui/src";
 
 :root {
   --background: #f3eee3;

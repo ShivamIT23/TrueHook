@@ -196,3 +196,13 @@ export interface DeliveryDetail extends DeliveryItem {
 }
 
 export type Delivery = DeliveryItem;
+
+// Developer API Key Types
+export interface APIKeyRecord {
+  id: string;
+  api_key: string;
+  user_id: string;
+  api_credits_used: number;
+  created_at: string;
+  updated_at: string;
+}

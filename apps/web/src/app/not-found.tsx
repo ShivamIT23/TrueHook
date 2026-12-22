@@ -4,10 +4,15 @@ export default function NotFoundPage() {
   return (
     <NotFound
       statusCode="404"
-      description="The page you are looking for might have been unplugged, moved, or is temporarily disconnected from our webhook network."
+      title="Looks like this endpoint went missing."
+      description="We couldn't find the page you're looking for. It may have been moved, deleted, or never existed."
       primaryAction={{
-        label: "Go Home",
+        label: "Back to home",
         href: "/",
+      }}
+      secondaryAction={{
+        label: "Documentation",
+        href: "/docs",
       }}
     />
   );

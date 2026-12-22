@@ -4,6 +4,7 @@ import { useAuth } from "../providers/AuthProvider";
 import {
   DashboardRoute,
   DeliveriesRoute,
+  DeveloperAPIRoute,
   EndpointsRoute,
   EventTypesRoute,
   EventsRoute,
@@ -164,6 +165,14 @@ export function AppRouter() {
         element={
           <AppProtectedRoute>
             <HelpRoute />
+          </AppProtectedRoute>
+        }
+      />
+      <Route
+        path="/developer-api"
+        element={
+          <AppProtectedRoute>
+            <DeveloperAPIRoute />
           </AppProtectedRoute>
         }
       />

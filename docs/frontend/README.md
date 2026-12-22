@@ -85,7 +85,8 @@ apps/web/src/
 
 ## 5. Documentation & Architecture Rules Index
 
-- [Design System & Color Tokens](file:///T:/Personal%20(Working)/TrueHook/docs/frontend/design-system.md)
+- [Vercel Deployment Guide](file:///Users/shivamgupta/Code/TrueHook/docs/frontend/vercel-deployment.md)
+- [Design System & Color Tokens](file:///Users/shivamgupta/Code/TrueHook/docs/frontend/design-system.md)
 - [Component & Module Guidelines](file:///T:/Personal%20(Working)/TrueHook/docs/frontend/components.md)
 - [Pages & Routes Catalog](file:///T:/Personal%20(Working)/TrueHook/docs/frontend/pages.md)
 - [Next.js System Architecture Rule](file:///T:/Personal%20(Working)/TrueHook/.agents/rules/nextjs-system-architecture.md)

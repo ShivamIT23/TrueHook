@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/ShivamIT23/TrueHook/backend/api/internal/config"
+	"github.com/ShivamIT23/TrueHook/backend/api/internal/openapi"
 	adminRoutes "github.com/ShivamIT23/TrueHook/backend/api/internal/routes/admin"
 	apiRoutes "github.com/ShivamIT23/TrueHook/backend/api/internal/routes/api"
 	applicationRoutes "github.com/ShivamIT23/TrueHook/backend/api/internal/routes/application"
@@ -134,6 +135,9 @@ func NewRouter(cfg RouterConfig) *http.ServeMux {
 	if cfg.UserHandler != nil {
 		userRoutes.UserRoutes(mux, cfg.UserHandler, jwt_secret)
 	}
+
+	// Register code-first Huma OpenAPI 3.1 specification (/openapi.json, /openapi.yaml)
+	openapi.NewSpec(mux)
 
 	return mux
 }

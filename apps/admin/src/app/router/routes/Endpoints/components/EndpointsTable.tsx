@@ -1,8 +1,8 @@
-import { Check, Copy, Globe, Search, Webhook } from "lucide-react";
+import { Check, Copy, Globe, Webhook } from "lucide-react";
 import { useState } from "react";
-import { Badge } from "@/components/ui/badge";
-import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { useAdminApp } from "@/app/providers/AdminAppContext";
+import { TableAppUserFilters } from "@/components/common/TableAppUserFilters";
+import { TableSearchBar } from "@/components/common/TableSearchBar";
 import {
   Table,
   TableBody,
@@ -25,7 +25,10 @@ export function EndpointsTable({
   searchQuery,
   onSearchChange,
 }: EndpointsTableProps) {
+  const { users } = useAdminApp();
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [selectedAppId, setSelectedAppId] = useState("");
+  const [selectedUserId, setSelectedUserId] = useState("");
 
   const copyToClipboard = (text: string) => {
     navigator.clipboard.writeText(text);
@@ -33,66 +36,62 @@ export function EndpointsTable({
     setTimeout(() => setCopiedId(null), 2000);
   };
 
+  const selectedUser = selectedUserId
+    ? users.find((u) => u.id === selectedUserId)
+    : undefined;
+
   const filtered = endpoints.filter((ep) => {
     const q = searchQuery.toLowerCase().trim();
-    if (!q) return true;
-    return (
+    const matchesSearch =
+      !q ||
       ep.url.toLowerCase().includes(q) ||
       ep.application_name.toLowerCase().includes(q) ||
       ep.user_email.toLowerCase().includes(q) ||
-      ep.id.toLowerCase().includes(q)
-    );
+      ep.id.toLowerCase().includes(q);
+    const matchesApp = !selectedAppId || ep.application_id === selectedAppId;
+    const matchesUser =
+      !selectedUserId ||
+      (selectedUser ? ep.user_email === selectedUser.email : false);
+
+    return matchesSearch && matchesApp && matchesUser;
   });
 
   return (
-    <Card className="rounded-xl border-border bg-canvas shadow-sm">
-      <div className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between border-b border-border">
-        <div>
-          <div className="flex items-center gap-2">
-            <h2 className="text-base font-semibold tracking-tight text-foreground">
-              Endpoints Registry
-            </h2>
-            <Badge
-              variant="outline"
-              className="border-primary/30 bg-primary/10 text-primary font-mono text-[11px]"
-            >
-              {filtered.length} of {endpoints.length}
-            </Badge>
-          </div>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            All configured webhook endpoints across tenant applications.
-          </p>
-        </div>
-
-        <div className="relative w-full sm:w-80">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            type="search"
-            value={searchQuery}
-            onChange={(e) => onSearchChange(e.target.value)}
-            placeholder={ENDPOINTS_CONSTANTS.SEARCH_PLACEHOLDER}
-            className="h-9 w-full bg-background pl-9 pr-4 text-xs placeholder:text-muted-foreground border-border focus:border-primary"
+    <div className="border border-border bg-canvas shadow-xs">
+      <TableSearchBar
+        placeholder={ENDPOINTS_CONSTANTS.SEARCH_PLACEHOLDER}
+        value={searchQuery}
+        onChange={onSearchChange}
+        filteredCount={filtered.length}
+        totalCount={endpoints.length}
+        countLabel="registered"
+        extraFilters={
+          <TableAppUserFilters
+            selectedAppId={selectedAppId}
+            onAppChange={setSelectedAppId}
+            selectedUserId={selectedUserId}
+            onUserChange={setSelectedUserId}
           />
-        </div>
-      </div>
+        }
+      />
 
       <div className="overflow-x-auto">
-        <Table>
-          <TableHeader className="bg-secondary2/40">
+        <Table className="text-xs">
+          <TableHeader className="bg-secondary2/40 text-muted-foreground">
             <TableRow className="border-b border-border hover:bg-transparent">
-              <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground">
+              <TableHead className="py-3 px-4 font-semibold text-muted-foreground">
                 Destination URL
               </TableHead>
-              <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground">
+              <TableHead className="py-3 px-4 font-semibold text-muted-foreground">
                 Application & Owner
               </TableHead>
-              <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground">
+              <TableHead className="hidden py-3 px-4 font-semibold text-muted-foreground md:table-cell">
                 Subscribed Event Types
               </TableHead>
-              <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground">
+              <TableHead className="hidden py-3 px-4 font-semibold text-muted-foreground sm:table-cell">
                 Created
               </TableHead>
-              <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground text-right">
+              <TableHead className="py-3 px-4 text-right font-semibold text-muted-foreground">
                 Status
               </TableHead>
             </TableRow>
@@ -116,23 +115,24 @@ export function EndpointsTable({
               filtered.map((ep) => (
                 <TableRow
                   key={ep.id}
-                  className="transition-colors hover:bg-secondary2/30"
+                  className="hover:bg-secondary2/30 transition-colors group"
                 >
-                  <TableCell className="py-3 px-4">
+                  <TableCell className="py-3 px-4 font-mono font-medium text-foreground max-w-xs truncate">
                     <div className="flex items-center gap-2">
-                      <Globe className="h-3.5 w-3.5 text-primary shrink-0" />
+                      <Globe className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                      <span className="truncate" title={ep.url}>
+                        {ep.url}
+                      </span>
                       <button
                         type="button"
                         onClick={() => copyToClipboard(ep.url)}
-                        className="group flex items-center gap-1.5 font-mono text-xs text-foreground transition-all duration-150 hover:text-primary hover:scale-105 active:scale-[0.98] cursor-pointer text-left"
+                        className="text-muted-foreground hover:text-foreground opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer shrink-0"
+                        title="Copy URL"
                       >
-                        <span className="truncate max-w-[260px] sm:max-w-[340px]">
-                          {ep.url}
-                        </span>
                         {copiedId === ep.url ? (
-                          <Check className="h-3 w-3 text-primary shrink-0" />
+                          <Check className="h-3.5 w-3.5 text-primary" />
                         ) : (
-                          <Copy className="h-3 w-3 opacity-0 transition-opacity group-hover:opacity-100 shrink-0" />
+                          <Copy className="h-3.5 w-3.5" />
                         )}
                       </button>
                     </div>
@@ -140,7 +140,7 @@ export function EndpointsTable({
 
                   <TableCell className="py-3 px-4">
                     <div className="flex flex-col">
-                      <span className="text-xs font-semibold text-foreground">
+                      <span className="font-semibold text-foreground">
                         {ep.application_name}
                       </span>
                       <span className="font-mono text-[11px] text-muted-foreground">
@@ -149,14 +149,14 @@ export function EndpointsTable({
                     </div>
                   </TableCell>
 
-                  <TableCell className="py-3 px-4">
+                  <TableCell className="hidden py-3 px-4 md:table-cell">
                     <div className="flex flex-wrap gap-1 max-w-[220px]">
                       {ep.subscribed_event_types &&
                       ep.subscribed_event_types.length > 0 ? (
                         ep.subscribed_event_types.map((t) => (
                           <span
                             key={t}
-                            className="rounded bg-secondary2 px-1.5 py-0.5 text-[10px] font-mono text-foreground"
+                            className="rounded-none border border-border bg-secondary2 px-1.5 py-0.5 text-[10px] font-mono text-foreground"
                           >
                             {t}
                           </span>
@@ -169,21 +169,20 @@ export function EndpointsTable({
                     </div>
                   </TableCell>
 
-                  <TableCell className="py-3 px-4 font-mono text-xs text-muted-foreground">
+                  <TableCell className="hidden py-3 px-4 font-mono text-muted-foreground sm:table-cell whitespace-nowrap">
                     {formatEndpointDate(ep.created_at)}
                   </TableCell>
 
                   <TableCell className="py-3 px-4 text-right">
-                    <Badge
-                      variant="outline"
+                    <span
                       className={
                         ep.enabled
-                          ? "border-primary/40 bg-primary/10 text-primary text-[10px] font-mono uppercase"
-                          : "border-border bg-secondary2/40 text-muted-foreground text-[10px] font-mono uppercase"
+                          ? "inline-flex items-center rounded-full bg-primary/10 px-2.5 py-0.5 text-[10px] font-semibold text-primary"
+                          : "inline-flex items-center rounded-full bg-secondary2 px-2.5 py-0.5 text-[10px] font-semibold text-muted-foreground border border-border"
                       }
                     >
                       {ep.enabled ? "Active" : "Disabled"}
-                    </Badge>
+                    </span>
                   </TableCell>
                 </TableRow>
               ))
@@ -191,6 +190,6 @@ export function EndpointsTable({
           </TableBody>
         </Table>
       </div>
-    </Card>
+    </div>
   );
 }

@@ -1,6 +1,7 @@
 import {
   Activity,
   ChevronLeft,
+  KeyRound,
   Layers,
   LayoutDashboard,
   Radio,
@@ -54,6 +55,11 @@ export const defaultNavLinks: NavLinkItem[] = [
     title: "Event Types",
     path: "/event-type",
     icon: Activity,
+  },
+  {
+    title: "Developer API",
+    path: "/developer-api",
+    icon: KeyRound,
   },
 ];
 

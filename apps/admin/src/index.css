@@ -18,10 +18,11 @@
   --primary: #d9541e;
   --primary-foreground: #f3eee3;
   --secondary: #d9541e;
-  --secondary2: #f3eee3;
+  --secondary2: #e8e2d5;
   --secondary-foreground: #f3eee3;
   --muted: #f3eee3;
   --muted-foreground: #010412a6;
+  --muted-background: #f3eee3a6;
   --accent: #d9541e;
   --accent-foreground: #f3eee3;
   --destructive: #d9541e;
@@ -41,17 +42,18 @@
   --background: #010412;
   --foreground: #f3eee3;
   --canvas: #010412;
-  --card: #010412;
+  --card: #181818;
   --card-foreground: #f3eee3;
-  --popover: #010412;
+  --popover: #181818;
   --popover-foreground: #f3eee3;
   --primary: #d9541e;
   --primary-foreground: #f3eee3;
   --secondary: #d9541e;
-  --secondary2: #010412;
+  --secondary2: #1e1e1e;
   --secondary-foreground: #f3eee3;
-  --muted: #010412;
+  --muted: #181818;
   --muted-foreground: #f3eee3a6;
+  --muted-background: #010412a6;
   --accent: #d9541e;
   --accent-foreground: #f3eee3;
   --destructive: #d9541e;
@@ -274,6 +276,17 @@ a:active {
 .custom-scrollbar {
   scrollbar-width: thin;
   scrollbar-color: var(--border) transparent;
+}
+
+/* Specific enhancement for dark-mode sidebar scrollbar */
+.dark .sidebar-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(243, 238, 227, 0.2);
+}
+.dark .sidebar-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(243, 238, 227, 0.4);
+}
+.dark .sidebar-scrollbar {
+  scrollbar-color: rgba(243, 238, 227, 0.2) transparent;
 }
 
 .toast-container {

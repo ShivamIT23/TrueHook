@@ -1,8 +1,8 @@
-import { Check, Copy, Search, Users } from "lucide-react";
+import { Check, Copy, Users } from "lucide-react";
 import { useState } from "react";
-import { Badge } from "@/components/ui/badge";
-import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { useAdminApp } from "@/app/providers/AdminAppContext";
+import { TableAppUserFilters } from "@/components/common/TableAppUserFilters";
+import { TableSearchBar } from "@/components/common/TableSearchBar";
 import {
   Table,
   TableBody,
@@ -12,7 +12,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import type { TenantUser } from "@/lib/types";
-import { OVERVIEW_CONSTANTS, formatTenantDate } from "../constant";
+import { formatTenantDate, OVERVIEW_CONSTANTS } from "../constant";
 
 interface OverviewTenantsTableProps {
   users: TenantUser[];
@@ -25,7 +25,10 @@ export function OverviewTenantsTable({
   searchQuery,
   onSearchChange,
 }: OverviewTenantsTableProps) {
+  const { applications } = useAdminApp();
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [selectedAppId, setSelectedAppId] = useState("");
+  const [selectedUserId, setSelectedUserId] = useState("");
 
   const copyToClipboard = (id: string) => {
     navigator.clipboard.writeText(id);
@@ -33,62 +36,59 @@ export function OverviewTenantsTable({
     setTimeout(() => setCopiedId(null), 2000);
   };
 
+  const selectedApp = selectedAppId
+    ? applications.find((a) => a.id === selectedAppId)
+    : undefined;
+
   const filteredUsers = users.filter((user) => {
     const q = searchQuery.toLowerCase().trim();
-    if (!q) return true;
-    return (
+    const matchesSearch =
+      !q ||
       user.name.toLowerCase().includes(q) ||
       user.email.toLowerCase().includes(q) ||
-      user.id.toLowerCase().includes(q)
-    );
+      user.id.toLowerCase().includes(q);
+    const matchesUser = !selectedUserId || user.id === selectedUserId;
+    const matchesApp =
+      !selectedApp ||
+      user.id === selectedApp.user_id ||
+      user.email === selectedApp.user_email;
+
+    return matchesSearch && matchesUser && matchesApp;
   });
 
   return (
-    <Card className="rounded-xl border-border bg-canvas shadow-sm">
-      <div className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between border-b border-border">
-        <div>
-          <div className="flex items-center gap-2">
-            <h2 className="text-base font-semibold tracking-tight text-foreground">
-              Registered Tenant Workspaces
-            </h2>
-            <Badge
-              variant="outline"
-              className="border-primary/30 bg-primary/10 text-primary font-mono text-[11px]"
-            >
-              {filteredUsers.length} of {users.length}
-            </Badge>
-          </div>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            Direct database directory of all customer developer accounts.
-          </p>
-        </div>
-
-        <div className="relative w-full sm:w-80">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            type="search"
-            value={searchQuery}
-            onChange={(e) => onSearchChange(e.target.value)}
-            placeholder={OVERVIEW_CONSTANTS.SEARCH_PLACEHOLDER}
-            className="h-9 w-full bg-background pl-9 pr-4 text-xs placeholder:text-muted-foreground border-border focus:border-primary"
+    <div className="border border-border bg-canvas shadow-xs">
+      <TableSearchBar
+        placeholder={OVERVIEW_CONSTANTS.SEARCH_PLACEHOLDER}
+        value={searchQuery}
+        onChange={onSearchChange}
+        filteredCount={filteredUsers.length}
+        totalCount={users.length}
+        countLabel="tenants"
+        extraFilters={
+          <TableAppUserFilters
+            selectedAppId={selectedAppId}
+            onAppChange={setSelectedAppId}
+            selectedUserId={selectedUserId}
+            onUserChange={setSelectedUserId}
           />
-        </div>
-      </div>
+        }
+      />
 
       <div className="overflow-x-auto">
-        <Table>
-          <TableHeader className="bg-secondary2/40">
+        <Table className="text-xs">
+          <TableHeader className="bg-secondary2/40 text-muted-foreground">
             <TableRow className="border-b border-border hover:bg-transparent">
-              <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground">
+              <TableHead className="py-3 px-4 font-semibold text-muted-foreground">
                 Tenant
               </TableHead>
-              <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground">
+              <TableHead className="py-3 px-4 font-semibold text-muted-foreground">
                 Account UUID
               </TableHead>
-              <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground">
+              <TableHead className="py-3 px-4 font-semibold text-muted-foreground">
                 Joined Date
               </TableHead>
-              <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground text-right">
+              <TableHead className="py-3 px-4 text-right font-semibold text-muted-foreground">
                 Status
               </TableHead>
             </TableRow>
@@ -112,15 +112,15 @@ export function OverviewTenantsTable({
               filteredUsers.map((user) => (
                 <TableRow
                   key={user.id}
-                  className="transition-colors hover:bg-secondary2/30"
+                  className="hover:bg-secondary2/30 transition-colors group"
                 >
                   <TableCell className="py-3 px-4">
                     <div className="flex items-center gap-3">
-                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary font-bold text-xs">
+                      <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary font-bold text-xs">
                         {user.name ? user.name[0].toUpperCase() : "U"}
                       </div>
                       <div className="flex flex-col">
-                        <span className="font-medium text-xs text-foreground">
+                        <span className="font-medium text-foreground">
                           {user.name}
                         </span>
                         <span className="font-mono text-[11px] text-muted-foreground">
@@ -130,34 +130,34 @@ export function OverviewTenantsTable({
                     </div>
                   </TableCell>
 
-                  <TableCell className="py-3 px-4">
-                    <button
-                      type="button"
-                      onClick={() => copyToClipboard(user.id)}
-                      className="group flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground transition-all duration-150 hover:text-foreground hover:scale-105 active:scale-[0.98] cursor-pointer"
-                    >
-                      <span className="truncate max-w-[150px] sm:max-w-none">
+                  <TableCell className="py-3 px-4 font-mono text-muted-foreground">
+                    <div className="flex items-center gap-1.5">
+                      <span className="truncate max-w-[150px] sm:max-w-none text-[11px]">
                         {user.id}
                       </span>
-                      {copiedId === user.id ? (
-                        <Check className="h-3 w-3 text-primary shrink-0" />
-                      ) : (
-                        <Copy className="h-3 w-3 opacity-0 transition-opacity group-hover:opacity-100 shrink-0" />
-                      )}
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => copyToClipboard(user.id)}
+                        className="text-muted-foreground hover:text-foreground opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer shrink-0"
+                        title="Copy Account UUID"
+                      >
+                        {copiedId === user.id ? (
+                          <Check className="h-3.5 w-3.5 text-primary" />
+                        ) : (
+                          <Copy className="h-3.5 w-3.5" />
+                        )}
+                      </button>
+                    </div>
                   </TableCell>
 
-                  <TableCell className="py-3 px-4 font-mono text-xs text-muted-foreground">
+                  <TableCell className="py-3 px-4 font-mono text-muted-foreground whitespace-nowrap">
                     {formatTenantDate(user.created_at)}
                   </TableCell>
 
                   <TableCell className="py-3 px-4 text-right">
-                    <Badge
-                      variant="outline"
-                      className="border-primary/40 bg-primary/10 text-primary text-[10px] font-mono uppercase"
-                    >
+                    <span className="inline-flex items-center rounded-full bg-primary/10 px-2.5 py-0.5 text-[10px] font-semibold text-primary">
                       Active
-                    </Badge>
+                    </span>
                   </TableCell>
                 </TableRow>
               ))
@@ -165,6 +165,6 @@ export function OverviewTenantsTable({
           </TableBody>
         </Table>
       </div>
-    </Card>
+    </div>
   );
 }
