@@ -8,10 +8,12 @@ import {
   Trash2,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { LegalNav } from "./LegalNav";
 
 export function TermsContent() {
   return (
     <div className="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8 lg:py-20">
+      <LegalNav />
       {/* Header */}
       <div className="mb-8">
         <Badge
@@ -76,6 +78,10 @@ export function TermsContent() {
             have read, understood, and agree to be bound by these Terms, our{" "}
             <a href="/privacy" className="text-primary hover:underline font-mono">
               Privacy Policy
+            </a>
+            , our{" "}
+            <a href="/cookies" className="text-primary hover:underline font-mono">
+              Cookie Policy
             </a>
             , and our{" "}
             <a href="/refund" className="text-primary hover:underline font-mono">
@@ -290,9 +296,8 @@ export function TermsContent() {
                   and NATS JetStream storage.
                 </li>
                 <li>
-                  Your user identity, social OAuth bindings (Google, GitHub,
-                  and account credentials are permanently erased from
-                  identity systems.
+                  Your user identity and account credentials are permanently
+                  erased from identity systems.
                 </li>
                 <li>
                   Residual cryptographic backup archives are scrubbed and

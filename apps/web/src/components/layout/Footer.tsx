@@ -3,6 +3,7 @@
 import { ArrowUpRight, ShieldCheck, Terminal } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
+import { API_URL, DASHBOARD_URL } from "@/lib/site";
 
 export function Footer() {
   const currentYear = 2026;
@@ -62,7 +63,7 @@ export function Footer() {
               </li>
               <li>
                 <a
-                  href="http://localhost:3001"
+                  href={DASHBOARD_URL}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1 transition-colors hover:text-foreground"
@@ -73,7 +74,7 @@ export function Footer() {
               </li>
               <li>
                 <a
-                  href="http://localhost:8080/healthz"
+                  href={`${API_URL}/healthz`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1 transition-colors hover:text-foreground font-mono text-xs"
@@ -149,6 +150,14 @@ export function Footer() {
                   className="transition-colors hover:text-foreground"
                 >
                   Privacy Policy
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/cookies"
+                  className="transition-colors hover:text-foreground"
+                >
+                  Cookie Policy
                 </Link>
               </li>
               <li>

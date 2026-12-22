@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 const LEGAL_TABS = [
   { label: "Terms & Conditions", href: "/terms" },
   { label: "Privacy Policy", href: "/privacy" },
+  { label: "Cookie Policy", href: "/cookies" },
   { label: "Refund Policy", href: "/refund" },
 ];
 

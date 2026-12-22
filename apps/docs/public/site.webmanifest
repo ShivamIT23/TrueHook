@@ -1,0 +1,16 @@
+{
+  "name": "TrueHook Developer Documentation",
+  "short_name": "TrueHook Docs",
+  "description": "Developer guides and interactive OpenAPI 3.1 reference for TrueHook webhook infrastructure.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f3eee3",
+  "theme_color": "#d9541e",
+  "icons": [
+    {
+      "src": "/favicon.ico",
+      "sizes": "any",
+      "type": "image/x-icon"
+    }
+  ]
+}

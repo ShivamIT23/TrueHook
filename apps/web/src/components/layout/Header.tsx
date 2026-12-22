@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
+import { DASHBOARD_URL, DOCS_URL } from "@/lib/site";
 
 export interface HeaderNavLink {
   label: string;
@@ -23,7 +24,7 @@ export interface HeaderProps {
 const DEFAULT_NAV_LINKS: HeaderNavLink[] = [
   { label: "Features", href: "/#features" },
   { label: "About", href: "/about" },
-  { label: "Docs", href: "/docs" },
+  { label: "Docs", href: DOCS_URL, external: true },
   { label: "Pricing", href: "/#pricing" },
   { label: "Contact", href: "/contact" },
 ];
@@ -31,8 +32,8 @@ const DEFAULT_NAV_LINKS: HeaderNavLink[] = [
 export function Header({
   className = "",
   links = DEFAULT_NAV_LINKS,
-  signInHref = "http://localhost:3001/signin",
-  signUpHref = "http://localhost:3001/signup",
+  signInHref = `${DASHBOARD_URL}/signin`,
+  signUpHref = `${DASHBOARD_URL}/signup`,
 }: HeaderProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const pathname = usePathname();

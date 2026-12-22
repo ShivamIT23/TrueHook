@@ -1,0 +1,35 @@
+# TrueHook
+
+> Developer-first outbound webhook infrastructure built with Go, PostgreSQL, and NATS JetStream. Provides guaranteed at-least-once delivery, durable exponential backoff retries with jitter, HMAC-SHA256 payload signatures, SSRF defense-in-depth, attempt telemetry, and manual replay.
+
+## Core Pages
+
+- [Home](https://truehook.opnixlabs.com/): Platform overview, architecture comparison, interactive delivery sandbox, and pricing.
+- [About TrueHook](https://truehook.opnixlabs.com/about): Mission, engineering principles, and core architectural pillars.
+- [Contact & Support](https://truehook.opnixlabs.com/contact): Technical support, security disclosure, and enterprise/billing channels.
+
+## Documentation, API & Applications
+
+- [Developer Documentation](https://docs.truehook.opnixlabs.com/): Guides covering API keys, applications, endpoints, events, signature verification, retries, deliveries, idempotency, rate limits, and error codes.
+- [OpenAPI 3.1 Reference](https://docs.truehook.opnixlabs.com/reference): Interactive API specification powered by Scalar.
+- [Docs llms.txt](https://docs.truehook.opnixlabs.com/llms.txt): Machine-readable documentation index.
+- [Customer Dashboard](https://dashboard.truehook.opnixlabs.com/signin): Authenticated portal for managing applications, endpoints, API keys, events, and deliveries.
+- [Backend API](https://truehook-backend.shivam-gupta.in/): TrueHook production REST API base URL.
+- [API Healthcheck](https://truehook-backend.shivam-gupta.in/healthz): Readiness and dependency health check endpoint.
+- [GitHub Repository](https://github.com/ShivamIT23/TrueHook): Source code and project documentation.
+
+## Legal & Compliance
+
+- [Privacy Policy](https://truehook.opnixlabs.com/privacy): Zero payload monetization guarantee, DPDP Act (India), GDPR, and CCPA compliance.
+- [Terms and Conditions](https://truehook.opnixlabs.com/terms): Binding terms of service, at-least-once delivery semantics, and acceptable use policy.
+- [Cookie Policy](https://truehook.opnixlabs.com/cookies): Strictly necessary storage disclosure covering session tokens, local storage keys, and theme preferences.
+- [Refund Policy](https://truehook.opnixlabs.com/refund): 14-day money-back guarantee, SLA downtime credits, and cancellation terms.
+
+## Contact
+
+- Technical Support: support@truehook.dev
+- Security & Vulnerability: security@truehook.dev
+- Privacy & Data Requests: privacy@truehook.dev
+- Indian Grievance Officer: grievance@truehook.dev
+- Legal: legal@truehook.dev
+- Billing: billing@truehook.dev

@@ -134,7 +134,7 @@ When creating or modifying components, register them below:
 ### `AuthFooter` (Shared Route-Level Auth Footer)
 - **Path**: `apps/dashboard/src/app/router/shared/Auth/AuthFooter.tsx`
 - **Layer**: Tier 2C Route-Level Shared Component (Shared across 2 routes: `SignIn`, `SignUp`)
-- **Description**: Subtle authentication disclaimer footer linking to Terms of Service and Privacy Policies.
+- **Description**: Subtle authentication disclaimer footer linking to Terms of Service, Privacy Policy, and Cookie Policy on `https://truehook.opnixlabs.com`.
 - **Props**:
   - `actionText: string`: Action description verb phrase (e.g. "Signing In" or "Signing Up").
 
@@ -641,28 +641,35 @@ When creating or modifying components, register them below:
 ### `LegalNav`
 - **Path**: `apps/web/src/modules/legal/LegalNav.tsx`
 - **Layer**: Sub-navigation Primitive (`modules/legal`)
-- **Description**: Tab navigation bar switching between Terms & Conditions (`/terms`), Privacy Policy (`/privacy`), and Refund Policy (`/refund`).
+- **Description**: Tab navigation bar switching between Terms & Conditions (`/terms`), Privacy Policy (`/privacy`), Cookie Policy (`/cookies`), and Refund Policy (`/refund`). Rendered at the top of every legal page.
 - **Props Interface**:
   - None (Reads Next.js pathname)
 
 ### `TermsContent`
 - **Path**: `apps/web/src/modules/legal/TermsContent.tsx`
 - **Layer**: Feature Domain Module (`modules/legal`)
-- **Description**: Legal terms of service detailing at-least-once delivery semantics, endpoint idempotency requirements, Acceptable Use Policy, credential security, 30-day telemetry retention, and liability limits.
+- **Description**: Legal terms of service detailing at-least-once delivery semantics, endpoint idempotency requirements, Acceptable Use Policy, credential security, 30-day telemetry retention, and liability limits. Includes `LegalNav` and links to `/privacy`, `/cookies`, and `/refund`.
 - **Props Interface**:
   - None (Self-contained presentation)
 
 ### `PrivacyContent`
 - **Path**: `apps/web/src/modules/legal/PrivacyContent.tsx`
 - **Layer**: Feature Domain Module (`modules/legal`)
-- **Description**: Privacy policy outlining TrueHook's zero payload monetization guarantee, ephemeral webhook payload processing, TLS 1.3 / AES-256 encryption standards, and GDPR/CCPA data rights.
+- **Description**: Privacy policy outlining TrueHook's zero payload monetization guarantee, ephemeral webhook payload processing, TLS 1.3 / AES-256 encryption standards, and GDPR/CCPA/DPDP data rights. Includes `LegalNav` and links to `/cookies`.
+- **Props Interface**:
+  - None (Self-contained presentation)
+
+### `CookiesContent`
+- **Path**: `apps/web/src/modules/legal/CookiesContent.tsx`
+- **Layer**: Feature Domain Module (`modules/legal`)
+- **Description**: Cookie & local storage disclosure detailing exact `localStorage` keys (`truehook_token`, `truehook_user`, `truehook_selected_app`, `truehook_selected_app_id`, `truehook_theme`), zero ad/tracking cookie guarantee, legal compliance (ePrivacy, PECR, GDPR, CCPA, DPDP), and instructions for clearing stored data.
 - **Props Interface**:
   - None (Self-contained presentation)
 
 ### `RefundContent`
 - **Path**: `apps/web/src/modules/legal/RefundContent.tsx`
 - **Layer**: Feature Domain Module (`modules/legal`)
-- **Description**: Billing and refund policy detailing the 14-day 100% money-back guarantee on paid plans, tiered monthly SLA downtime credits (<99.95%), cancellation policies, and refund submission instructions.
+- **Description**: Billing and refund policy detailing the 14-day 100% money-back guarantee on paid plans, tiered monthly SLA downtime credits (<99.95%), cancellation policies, and refund submission instructions. Includes `LegalNav`.
 - **Props Interface**:
   - None (Self-contained presentation)
 

@@ -1,0 +1,34 @@
+# TrueHook Developer Documentation
+
+> Technical documentation and OpenAPI 3.1 reference for TrueHook — a reliable, at-least-once outbound webhook delivery platform with HMAC-SHA256 signatures, SSRF protection, durable exponential backoff retries with jitter, and delivery observability.
+
+Production API Base URL: `https://truehook-backend.shivam-gupta.in`
+
+## Developer Guides
+
+- [Overview & Quickstart](https://docs.truehook.opnixlabs.com/): Architecture, core concepts (Application, Event Type, Endpoint, Event, Delivery, Attempt), and 5-minute quickstart.
+- [API Key Authentication](https://docs.truehook.opnixlabs.com/guides/authentication): Using `th_live_...` API keys via `X-API-Key` or `Authorization: Bearer`, plus JWT authentication for management APIs.
+- [Creating Applications](https://docs.truehook.opnixlabs.com/guides/applications): Isolating event types, endpoints, signing secrets, and logs per service or environment.
+- [Registering Webhook Endpoints](https://docs.truehook.opnixlabs.com/guides/endpoints): Subscribing HTTPS URLs to event types, SSRF validation rules, and zero-downtime secret rotation.
+- [Creating & Sending Events](https://docs.truehook.opnixlabs.com/guides/events): Defining event types and publishing JSON payloads (up to 2 MB) for asynchronous fan-out.
+- [Webhook Signature Verification](https://docs.truehook.opnixlabs.com/guides/signatures): Verifying `TrueHook-Id`, `TrueHook-Timestamp`, and `TrueHook-Signature` (`v1,<hmac-sha256-hex>`) in Node.js, Go, and Python with constant-time comparison and 5-minute replay tolerance.
+- [Retry Policies](https://docs.truehook.opnixlabs.com/guides/retries): Default 5-attempt exponential backoff schedule with ±20% jitter (10s, 60s, 5m, 30m) and retryable vs permanent HTTP status rules.
+- [Delivery Attempts & Logs](https://docs.truehook.opnixlabs.com/guides/deliveries): Inspecting status codes, latency, response bodies, failure reasons, and manual replay.
+- [Idempotency](https://docs.truehook.opnixlabs.com/guides/idempotency): Preventing duplicate event publishing with `Idempotency-Key` (`200 OK` + `Idempotent-Replay: true`).
+- [Rate Limits](https://docs.truehook.opnixlabs.com/guides/rate-limits): Token-bucket rate limits, `X-RateLimit-*` and `Retry-After` headers, and handling `429 RATE_LIMIT_EXCEEDED`.
+- [Error Codes](https://docs.truehook.opnixlabs.com/guides/error-codes): Standard JSON error envelope and full error code reference table.
+
+## Interactive API Reference
+
+- [OpenAPI 3.1 Reference (Scalar)](https://docs.truehook.opnixlabs.com/reference): Interactive endpoint explorer backed by TrueHook's OpenAPI 3.1 specification.
+- [Backend API Healthcheck](https://truehook-backend.shivam-gupta.in/healthz): Production API readiness check.
+
+## Related Links
+
+- [TrueHook Website](https://truehook.opnixlabs.com/): Product overview, pricing, and legal policies.
+- [Website llms.txt](https://truehook.opnixlabs.com/llms.txt): Public site index for LLMs.
+- [Customer Dashboard](https://dashboard.truehook.opnixlabs.com/signin): Manage applications, endpoints, API keys, events, and deliveries.
+- [GitHub Repository](https://github.com/ShivamIT23/TrueHook): Source code and architecture docs.
+- [Privacy Policy](https://truehook.opnixlabs.com/privacy)
+- [Terms and Conditions](https://truehook.opnixlabs.com/terms)
+- [Cookie Policy](https://truehook.opnixlabs.com/cookies)

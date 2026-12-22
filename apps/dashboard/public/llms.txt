@@ -1,0 +1,21 @@
+# TrueHook Customer Dashboard
+
+> Authenticated customer portal for managing TrueHook applications, webhook endpoints, signing secrets, event types, API keys, events, and delivery attempts.
+
+Most routes on this host require authentication and are intentionally disallowed from crawling. For public product details, documentation, and legal policies, use the links below:
+
+## Public Auth Routes
+
+- [Sign In](https://dashboard.truehook.opnixlabs.com/signin): Sign in to your TrueHook customer workspace.
+- [Sign Up](https://dashboard.truehook.opnixlabs.com/signup): Create a new TrueHook developer account.
+
+## Public Resources
+
+- [TrueHook Website](https://truehook.opnixlabs.com/): Product overview, pricing, and architecture.
+- [Website llms.txt](https://truehook.opnixlabs.com/llms.txt): Public website index for LLMs.
+- [Developer Documentation](https://docs.truehook.opnixlabs.com/): Guides and OpenAPI 3.1 reference.
+- [Docs llms.txt](https://docs.truehook.opnixlabs.com/llms.txt): Machine-readable documentation index.
+- [Backend API](https://truehook-backend.shivam-gupta.in/): TrueHook production REST API base URL.
+- [Privacy Policy](https://truehook.opnixlabs.com/privacy)
+- [Terms and Conditions](https://truehook.opnixlabs.com/terms)
+- [Cookie Policy](https://truehook.opnixlabs.com/cookies)

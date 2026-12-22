@@ -1,0 +1,15 @@
+User-agent: *
+Allow: /signin
+Allow: /signup
+Disallow: /dashboard
+Disallow: /endpoints
+Disallow: /events
+Disallow: /deliveries
+Disallow: /event-type
+Disallow: /settings
+Disallow: /my-account
+Disallow: /help
+Disallow: /developer-api
+Disallow: /applications
+
+Sitemap: https://dashboard.truehook.opnixlabs.com/sitemap.xml

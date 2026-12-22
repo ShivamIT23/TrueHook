@@ -1,8 +1,11 @@
 import { AlertTriangle, ArrowLeft, ArrowRight, Code2 } from "lucide-react";
+import { useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { CodeBlock } from "@/components/common/CodeBlock";
 import { DocsShell } from "@/components/layout/DocsShell";
 import { GUIDES } from "@/data/guides";
+
+const DOCS_ORIGIN = "https://docs.truehook.opnixlabs.com";
 
 export function GuideRoute() {
   const { pathname } = useLocation();
@@ -13,6 +16,23 @@ export function GuideRoute() {
     currentIndex >= 0 && currentIndex < GUIDES.length - 1
       ? GUIDES[currentIndex + 1]
       : null;
+
+  useEffect(() => {
+    document.title =
+      guide.slug === "/"
+        ? "Developer Documentation | TrueHook"
+        : `${guide.title} | TrueHook Docs`;
+
+    const metaDesc = document.querySelector('meta[name="description"]');
+    if (metaDesc) {
+      metaDesc.setAttribute("content", guide.summary);
+    }
+
+    const canonical = document.querySelector('link[rel="canonical"]');
+    if (canonical) {
+      canonical.setAttribute("href", `${DOCS_ORIGIN}${guide.slug}`);
+    }
+  }, [guide]);
 
   return (
     <DocsShell>

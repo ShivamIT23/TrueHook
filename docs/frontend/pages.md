@@ -14,7 +14,13 @@ This document tracks all Next.js App Router route shells across TrueHook fronten
 | `/contact` | `apps/web/src/app/contact/page.tsx` | Public / Developers | `ContactSection` featuring direct channel cards with response SLAs (Technical Support, Security & Vulnerability, Enterprise & Billing), interactive message inquiry form with inline confirmation, and quick FAQ guidance |
 | `/terms` | `apps/web/src/app/terms/page.tsx` | Public / Customers | `TermsContent` and `LegalNav` (v2.0) covering acceptance, native secure authentication, delivery semantics (at-least-once notice), endpoint idempotency, Acceptable Use Policy (AUP & SSRF prohibition), REST API data retrieval & fetching rights, account deletion & cascade erasure within 30 days, Indian DPDP Act 2023 statutory Grievance Redressal Officer, and international dispute terms |
 | `/privacy` | `apps/web/src/app/privacy/page.tsx` | Public / Customers | `PrivacyContent` and `LegalNav` (v2.0) establishing zero payload monetization & zero AI training guarantee, comprehensive data collection categories, Section 11-14 Indian DPDP Act 2023 compliance with designated statutory Grievance Redressal Officer, GDPR (Arts. 15-22) / CCPA disclosures, REST API data fetching & machine-readable JSON portability, and cascade account deletion workflows |
+| `/cookies` | `apps/web/src/app/cookies/page.tsx` | Public / Customers | `CookiesContent` and `LegalNav` (v1.0) disclosing exact strictly necessary and functional `localStorage` keys (`truehook_token`, `truehook_user`, `truehook_selected_app`, `truehook_selected_app_id`, `truehook_theme`), zero ad/tracking cookie commitment, legal compliance (ePrivacy, PECR, GDPR, CCPA, DPDP), and browser management instructions |
 | `/refund` | `apps/web/src/app/refund/page.tsx` | Public / Customers | `RefundContent` and `LegalNav` (v2.0) detailing transparent developer billing, unconditional 14-day 100% money-back guarantee, tiered monthly SLA downtime credits (<99.95%), subscription cancellation without lock-ins, Indian Consumer Protection (E-Commerce) Rules 2020 & RBI e-mandate compliance, EU statutory withdrawal compliance, and direct payment reversal SLAs |
+| `/sitemap.xml` | `apps/web/src/app/sitemap.ts` | Search Crawlers | Dynamic Next.js MetadataRoute sitemap listing all public marketing & legal routes (`/`, `/about`, `/contact`, `/privacy`, `/terms`, `/cookies`, `/refund`) |
+| `/robots.txt` | `apps/web/src/app/robots.ts` | Search Crawlers | Dynamic Next.js MetadataRoute robots configuration allowing `/` (disallowing `/api/`), referencing `sitemap.xml` and canonical host |
+| `/manifest.webmanifest` | `apps/web/src/app/manifest.ts` | Browsers / PWAs | Web app manifest with TrueHook name, theme color (`#d9541e`), background color (`#f3eee3`), and icon references |
+| `/opengraph-image` | `apps/web/src/app/opengraph-image.tsx` | Social Platforms | Generated 1200×630 OpenGraph/Twitter preview image via `next/og` `ImageResponse` |
+| `/llms.txt` | `apps/web/public/llms.txt` | AI Crawlers / LLMs | Structured Markdown index of TrueHook pages, developer docs, dashboard, legal policies, and contact channels |
 | `/signin` | `apps/web/src/app/signin/page.tsx` | Public / Users | `SignInForm`, `BackgroundSVG` |
 | `/signup` | `apps/web/src/app/signup/page.tsx` | Public / Users | `SignUpForm`, `BackgroundSVG` |
 | `[404]` | `apps/web/src/app/not-found.tsx` | Any unmatched route | `NotFound` (from `@/components/ui/not-found`, light theme) |
@@ -75,3 +81,14 @@ This document tracks all Next.js App Router route shells across TrueHook fronten
 | `/` | `apps/docs/src/app/router/routes/Guide/` | Public / Developers | `DocsShell` (with `ThemeToggle`), `GuideRoute`, `CodeBlock` — Overview & Quickstart |
 | `/guides/:slug` | `apps/docs/src/app/router/routes/Guide/` | Public / Developers | `DocsShell` (with `ThemeToggle`), `GuideRoute`, `CodeBlock` — Covers API key authentication, applications, endpoints, events, signature verification, retry policies, delivery attempts/logs, idempotency, rate limits, and error codes |
 | `/reference` | `apps/docs/src/app/router/routes/Reference/` | Public / Developers | `DocsShell` (with `ThemeToggle`), `ReferenceRoute` — Interactive Scalar OpenAPI 3.1 API Reference (`@scalar/api-reference-react`) backed by Huma-generated `openapi.json` |
+
+---
+
+## 5. SEO, Crawler & AI Index Files Across `apps/*`
+
+| App | `sitemap.xml` | `robots.txt` | `llms.txt` | Metadata & Manifest |
+| :--- | :--- | :--- | :--- | :--- |
+| **`apps/web`** (`https://truehook.opnixlabs.com`) | `src/app/sitemap.ts` (7 public routes) | `src/app/robots.ts` (`Allow: /`, `Disallow: /api/`) | `public/llms.txt` | `metadataBase`, canonicals, OpenGraph + `opengraph-image.tsx`, Twitter cards, JSON-LD (`Organization`, `WebSite`, `SoftwareApplication`), `manifest.ts` |
+| **`apps/docs`** (`https://docs.truehook.opnixlabs.com`) | `public/sitemap.xml` (12 guide & reference routes) | `public/robots.txt` (`Allow: /`) | `public/llms.txt` | Meta description, canonical, OpenGraph, Twitter, `site.webmanifest`, per-route `document.title`/description/canonical updates, `vercel.json` SPA rewrites |
+| **`apps/dashboard`** (`https://dashboard.truehook.opnixlabs.com`) | `public/sitemap.xml` (public `/signin` & `/signup` only) | `public/robots.txt` (`Allow: /signin`, `/signup`; `Disallow` protected routes) | `public/llms.txt` | Meta description, OpenGraph, Twitter, `site.webmanifest`; `AuthFooter` linked to legal pages |
+| **`apps/admin`** (`https://admin-truehook.opnixlabs.in`) | `public/sitemap.xml` (intentionally empty) | `public/robots.txt` (`Disallow: /`) | `public/llms.txt` (private notice) | `noindex, nofollow, noarchive, nosnippet` meta tags + `X-Robots-Tag` header in `vercel.json` |

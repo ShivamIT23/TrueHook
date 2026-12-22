@@ -4,10 +4,12 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { LegalNav } from "./LegalNav";
 
 export function PrivacyContent() {
   return (
     <div className="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8 lg:py-20">
+      <LegalNav />
       {/* Header */}
       <div className="mb-8">
         <Badge
@@ -536,6 +538,14 @@ export function PrivacyContent() {
               your selected display theme mode.
             </li>
           </ul>
+          <p>
+            For a complete breakdown of every browser storage key, retention
+            duration, and how to manage or clear them, see our{" "}
+            <a href="/cookies" className="text-primary hover:underline font-mono">
+              Cookie Policy
+            </a>
+            .
+          </p>
         </section>
 
         {/* Section 11 */}

@@ -1,4 +1,5 @@
 import { NotFound } from "@/components/ui/not-found";
+import { DOCS_URL } from "@/lib/site";
 
 export default function NotFoundPage() {
   return (
@@ -12,7 +13,7 @@ export default function NotFoundPage() {
       }}
       secondaryAction={{
         label: "Documentation",
-        href: "/docs",
+        href: DOCS_URL,
       }}
     />
   );

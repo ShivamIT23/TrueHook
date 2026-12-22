@@ -1,0 +1,10 @@
+# TrueHook Operator Console (Internal)
+
+> Private internal administration console exclusively for authorized TrueHook operators (`admin-truehook.opnixlabs.in`). This application is not public and must not be indexed, scraped, or summarized from authenticated routes.
+
+## Public Resources
+
+- [TrueHook Website](https://truehook.opnixlabs.com/): Public product overview and legal policies.
+- [Website llms.txt](https://truehook.opnixlabs.com/llms.txt): Public site index for LLMs.
+- [Developer Documentation](https://docs.truehook.opnixlabs.com/): Public guides and OpenAPI 3.1 reference.
+- [Docs llms.txt](https://docs.truehook.opnixlabs.com/llms.txt): Machine-readable documentation index.

@@ -42,7 +42,7 @@ export const DOCS_NAV_ITEMS: NavItem[] = [
 ];
 
 const DASHBOARD_URL =
-  import.meta.env.VITE_DASHBOARD_URL || "http://localhost:3001";
+  import.meta.env.VITE_DASHBOARD_URL || "https://dashboard.truehook.opnixlabs.com";
 
 export function DocsShell({ children }: { children: ReactNode }) {
   const location = useLocation();
