@@ -10,6 +10,7 @@ RUN apk add --no-cache git ca-certificates tzdata
 COPY go.work go.work.sum ./
 COPY packages/ packages/
 COPY api/ api/
+COPY worker/ worker/
 
 WORKDIR /workspace/api
 RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-w -s" -o /app/truehook-api ./cmd/api

@@ -9,6 +9,7 @@ RUN apk add --no-cache git ca-certificates tzdata
 
 COPY go.work go.work.sum ./
 COPY packages/ packages/
+COPY api/ api/
 COPY worker/ worker/
 
 WORKDIR /workspace/worker
@@ -26,5 +27,10 @@ COPY --from=builder /app/truehook-worker /app/truehook-worker
 
 # Run as non-root user for security
 USER 65534:65534
+
+EXPOSE 8081
+
+HEALTHCHECK --interval=10s --timeout=3s --retries=3 \
+  CMD wget -qO- http://127.0.0.1:8081/livez || exit 1
 
 ENTRYPOINT ["/app/truehook-worker"]
